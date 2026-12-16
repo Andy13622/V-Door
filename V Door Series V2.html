@@ -1,0 +1,2575 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Parametric CAD Door Schedule & Elevation Generator</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      background-color: #0f172a;
+      color: #f8fafc;
+    }
+    .font-mono-tech {
+      font-family: 'JetBrains Mono', monospace;
+    }
+    /* Custom subtle technical grid background for CAD canvas workspace */
+    .cad-workspace {
+      background-color: #1e293b;
+      background-image:
+        linear-gradient(to right, rgba(148, 163, 184, 0.08) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(148, 163, 184, 0.08) 1px, transparent 1px);
+      background-size: 24px 24px;
+    }
+    /* Custom Scrollbar for Sidebar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0f172a;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #475569;
+    }
+    /* Print Styles for clean Architectural Sheet output */
+    @media print {
+      @page {
+        size: A4 portrait;
+        margin: 8mm;
+      }
+      body {
+        background: #ffffff !important;
+        overflow: visible !important;
+        color: #000000 !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+      #viewport-container {
+        position: static !important;
+        width: 100% !important;
+        height: auto !important;
+        background: #ffffff !important;
+        overflow: visible !important;
+        display: flex !important;
+        justify-content: center !important;
+        align-items: flex-start !important;
+        padding: 0 !important;
+      }
+      #sheet-transform-wrapper {
+        transform: none !important;
+        box-shadow: none !important;
+        margin: 0 auto !important;
+        width: 100% !important;
+        max-width: 194mm !important;
+      }
+      #cad-svg {
+        width: 100% !important;
+        height: auto !important;
+        box-shadow: none !important;
+      }
+    }
+  </style>
+</head>
+<body class="h-screen w-screen flex flex-col select-none">
+
+  <!-- TOP CAD STUDIO TOOLBAR -->
+  <header class="no-print h-14 bg-slate-950 border-b border-slate-800 px-4 flex items-center justify-between gap-3 z-20 shrink-0">
+    <div class="flex items-center gap-3 min-w-0">
+      <div class="w-8 h-8 rounded-lg bg-sky-500/15 border border-sky-500/40 flex items-center justify-center text-sky-400 shrink-0">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <rect x="4" y="2" width="16" height="20" rx="1"/>
+          <path d="M4 2l14 10L4 22" stroke-dasharray="2 2"/>
+          <circle cx="8" cy="12" r="1"/>
+        </svg>
+      </div>
+      <div class="min-w-0">
+        <div class="flex items-center gap-2">
+          <h1 class="text-sm font-semibold text-slate-100 truncate">Door Schedule &amp; Elevation CAD Generator</h1>
+          <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded text-[10px] font-mono-tech font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">1:1 MM PARAMETRIC</span>
+        </div>
+        <p class="text-[11px] text-slate-400 truncate">BS / UK Architectural Door Detail Engine &bull; SVG &amp; AutoCAD DXF</p>
+      </div>
+    </div>
+
+    <!-- Preset Quick Switcher + Multi-Sheet Overview Toggle -->
+    <div class="flex items-center gap-2">
+      <div class="hidden xl:flex items-center bg-slate-900 border border-slate-800 rounded-lg p-0.5">
+        <button id="btn-mode-single" onclick="setViewMode('single')" class="px-2.5 py-1 rounded-md text-xs font-medium bg-sky-600 text-white transition">Single Elevation</button>
+        <button id="btn-mode-grid" onclick="setViewMode('grid')" class="px-2.5 py-1 rounded-md text-xs font-medium text-slate-400 hover:text-slate-200 transition">All 11 Types Sheet</button>
+      </div>
+
+      <select id="top-preset-select" onchange="loadPreset(this.value)" aria-label="Select Door Type Preset" class="bg-slate-900 border border-slate-700 hover:border-slate-600 text-slate-100 text-xs font-medium rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-sky-500">
+        <option value="TYPE_01">DOOR TYPE 01 — Apt Entrance (54mm)</option>
+        <option value="TYPE_05">DOOR TYPE 05 — Utility Cupboard / Store</option>
+        <option value="TYPE_10">DOOR TYPE 10 — Single Riser Door (910W)</option>
+        <option value="TYPE_12">DOOR TYPE 12 — Cleaners / Store / Plant</option>
+        <option value="TYPE_14">DOOR TYPE 14 — Stair Door Core Wall (FD60S)</option>
+        <option value="TYPE_15">DOOR TYPE 15 — Circulation Door Partition (FD60S)</option>
+        <option value="TYPE_16">DOOR TYPE 16 — Circulation Door (FD30S)</option>
+        <option value="TYPE_18">DOOR TYPE 18 — Single Riser Door Narrow (625W)</option>
+        <option value="TYPE_19">DOOR TYPE 19 — Stair Door (No Vision Panel)</option>
+        <option value="TYPE_21">DOOR TYPE 21 — Interconnecting Doors (2No. Leaf)</option>
+        <option value="TYPE_22">DOOR TYPE 22 — Accessible Bathroom</option>
+      </select>
+
+      <div class="h-6 w-px bg-slate-800 mx-0.5 hidden md:block"></div>
+
+      <!-- Export & File Actions -->
+      <button onclick="exportSVG()" class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-slate-100 flex items-center gap-1.5 transition" title="Download Vector SVG">
+        <svg class="w-3.5 h-3.5 text-sky-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        <span>SVG</span>
+      </button>
+
+      <button onclick="exportDXF()" class="px-3 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-xs font-semibold text-white flex items-center gap-1.5 shadow-sm transition" title="Export True 1:1 mm AutoCAD ASCII DXF">
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M9 15l2 2 4-4"/></svg>
+        <span>DXF (1:1 mm)</span>
+      </button>
+
+      <div class="hidden lg:flex items-center gap-1.5">
+        <button onclick="exportJSON()" class="px-2.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-xs text-slate-300 transition" title="Save Preset JSON">Save JSON</button>
+        <label class="px-2.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-xs text-slate-300 cursor-pointer transition" title="Load Preset JSON">
+          Load JSON
+          <input type="file" accept=".json" onchange="importJSON(event)" class="hidden" />
+        </label>
+        <button onclick="window.print()" class="px-2.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-xs text-slate-300 flex items-center gap-1 transition" title="Print or Save as PDF">
+          <svg class="w-3.5 h-3.5 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+          <span>Print / PDF</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN WORKSPACE SPLIT -->
+  <div class="flex-1 flex flex-col md:flex-row min-h-0 overflow-hidden">
+
+    <!-- LEFT PARAMETRIC CONTROL SIDEBAR (360px) -->
+    <aside id="control-sidebar" class="no-print w-full md:w-[360px] bg-slate-900 border-r border-slate-800 overflow-y-auto shrink-0 p-4 space-y-4 select-text">
+
+      <!-- Quick Mobile/Tablet Mode Switcher -->
+      <div class="flex xl:hidden items-center bg-slate-950 border border-slate-800 rounded-lg p-1">
+        <button onclick="setViewMode('single')" id="btn-mode-single-sm" class="flex-1 py-1.5 rounded-md text-xs font-medium bg-sky-600 text-white">Single Elevation</button>
+        <button onclick="setViewMode('grid')" id="btn-mode-grid-sm" class="flex-1 py-1.5 rounded-md text-xs font-medium text-slate-400">All 11 Types</button>
+      </div>
+
+      <!-- SECTION 1: PRESET & SHEET METADATA -->
+      <details open class="bg-slate-950/60 border border-slate-800 rounded-xl overflow-hidden">
+        <summary class="px-3.5 py-2.5 bg-slate-800/50 text-xs font-semibold uppercase tracking-wider text-slate-200 cursor-pointer flex items-center justify-between">
+          <span>1. Door Type &amp; Specification Schedule</span>
+          <span class="text-sky-400 font-mono-tech text-[10px]">SCHEDULE</span>
+        </summary>
+        <div class="p-3.5 space-y-3">
+          <div class="grid grid-cols-1 gap-2.5">
+            <div>
+              <label class="block text-[11px] font-medium text-slate-400 mb-1">Mark ID / Heading</label>
+              <input type="text" id="inp-markId" oninput="updateState('markId', this.value)" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-100 font-mono-tech focus:outline-none focus:border-sky-500" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-medium text-slate-400 mb-1">Subtitle / Description</label>
+              <input type="text" id="inp-subtitle" oninput="updateState('subtitle', this.value)" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-100 focus:outline-none focus:border-sky-500" />
+            </div>
+          </div>
+
+          <div class="pt-1 border-t border-slate-800/80">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-[11px] font-semibold text-slate-300">Schedule Specification Rows</span>
+              <button onclick="addSpecRow()" class="text-[11px] text-sky-400 hover:text-sky-300 font-medium">+ Add Row</button>
+            </div>
+            <div id="specs-editor-list" class="space-y-2 max-h-60 overflow-y-auto pr-1"></div>
+          </div>
+        </div>
+      </details>
+
+      <!-- SECTION 2: PARAMETRIC GEOMETRY (MM) -->
+      <details open class="bg-slate-950/60 border border-slate-800 rounded-xl overflow-hidden">
+        <summary class="px-3.5 py-2.5 bg-slate-800/50 text-xs font-semibold uppercase tracking-wider text-slate-200 cursor-pointer flex items-center justify-between">
+          <span>2. Parametric Dimensions (mm)</span>
+          <span class="text-emerald-400 font-mono-tech text-[10px]">GEOMETRY</span>
+        </summary>
+        <div class="p-3.5 space-y-3">
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">Struct. Opening W</label>
+              <input type="number" id="inp-soWidth" step="5" min="400" max="2600" oninput="updateNumber('soWidth', this.value)" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-mono-tech text-slate-100" />
+            </div>
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">Struct. Opening H</label>
+              <input type="number" id="inp-soHeight" step="5" min="1200" max="3200" oninput="updateNumber('soHeight', this.value)" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-mono-tech text-slate-100" />
+            </div>
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">Door Leaf Width</label>
+              <input type="number" id="inp-leafWidth" step="1" min="350" max="2400" oninput="updateNumber('leafWidth', this.value)" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-mono-tech text-slate-100" />
+            </div>
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">Door Leaf Height</label>
+              <input type="number" id="inp-leafHeight" step="1" min="1100" max="3000" oninput="updateNumber('leafHeight', this.value)" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-mono-tech text-slate-100" />
+            </div>
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">Architrave Width</label>
+              <select id="inp-architraveWidth" onchange="updateNumber('architraveWidth', this.value)" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-xs font-mono-tech text-slate-100">
+                <option value="0">0 mm (None / Flush)</option>
+                <option value="58">58 mm (58x18 MDF)</option>
+                <option value="68">68 mm (68x18 MDF)</option>
+                <option value="75">75 mm (75x18 MDF)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">Frame Lining Thickness</label>
+              <input type="number" id="inp-frameThickness" step="1" min="20" max="80" oninput="updateNumber('frameThickness', this.value)" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-mono-tech text-slate-100" />
+            </div>
+          </div>
+
+          <div class="pt-2 border-t border-slate-800/80">
+            <div class="flex items-center justify-between mb-2">
+              <label class="flex items-center gap-2 text-xs text-slate-200 cursor-pointer">
+                <input type="checkbox" id="inp-isRiserBase" onchange="updateState('isRiserBase', this.checked)" class="rounded bg-slate-800 border-slate-600 text-sky-500" />
+                <span>Riser Elevated Base (Skirting + Partition)</span>
+              </label>
+            </div>
+            <div id="riser-controls" class="grid grid-cols-2 gap-2.5 mt-2">
+              <div>
+                <label class="block text-[11px] text-slate-400 mb-1">Skirting Height (mm)</label>
+                <input type="number" id="inp-skirtingHeight" step="5" min="0" max="300" oninput="updateNumber('skirtingHeight', this.value)" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-mono-tech text-slate-100" />
+              </div>
+              <div>
+                <label class="block text-[11px] text-slate-400 mb-1">Partition Gap (mm)</label>
+                <input type="number" id="inp-partitionGap" step="5" min="0" max="200" oninput="updateNumber('partitionGap', this.value)" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-mono-tech text-slate-100" />
+              </div>
+            </div>
+          </div>
+
+          <div class="pt-2 border-t border-slate-800/80 flex flex-wrap gap-3">
+            <label class="flex items-center gap-1.5 text-[11px] text-slate-300 cursor-pointer">
+              <input type="checkbox" id="inp-showLeafDims" onchange="updateState('showLeafDims', this.checked)" class="rounded bg-slate-800 border-slate-600 text-sky-500" />
+              <span>Show Leaf W/H Dims</span>
+            </label>
+            <label class="flex items-center gap-1.5 text-[11px] text-slate-300 cursor-pointer">
+              <input type="checkbox" id="inp-showHandleDim" onchange="updateState('showHandleDim', this.checked)" class="rounded bg-slate-800 border-slate-600 text-sky-500" />
+              <span>Show 1000 Handle Dim</span>
+            </label>
+          </div>
+        </div>
+      </details>
+
+      <!-- SECTION 3: HARDWARE, GLAZING & SWING -->
+      <details open class="bg-slate-950/60 border border-slate-800 rounded-xl overflow-hidden">
+        <summary class="px-3.5 py-2.5 bg-slate-800/50 text-xs font-semibold uppercase tracking-wider text-slate-200 cursor-pointer flex items-center justify-between">
+          <span>3. Ironmongery, Vision Panel &amp; Swing</span>
+          <span class="text-amber-400 font-mono-tech text-[10px]">HARDWARE</span>
+        </summary>
+        <div class="p-3.5 space-y-3">
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">Hinge Handing</label>
+              <select id="inp-hingeSide" onchange="updateState('hingeSide', this.value)" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-slate-100">
+                <option value="right">Right Hinged (&gt;)</option>
+                <option value="left">Left Hinged (&lt;)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">Handle AFFL (mm)</label>
+              <input type="number" id="inp-handleHeight" step="10" min="700" max="1300" oninput="updateNumber('handleHeight', this.value)" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-mono-tech text-slate-100" />
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-[11px] text-slate-400 mb-1">Primary Lock / Handle Set</label>
+            <select id="inp-hardwareType" onchange="updateState('hardwareType', this.value)" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-100">
+              <option value="lever_escutcheon">Lever Handle + Euro Escutcheon</option>
+              <option value="lever_thumbturn">Lever Handle + Thumb Turn Lock</option>
+              <option value="lever_only">Lever Handle Only</option>
+              <option value="pull_push">Pull Handle + Dashed Push Plate</option>
+              <option value="finger_pull">Circular Finger Pull Lock (Riser)</option>
+            </select>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2 pt-1">
+            <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+              <input type="checkbox" id="inp-hasViewer" onchange="updateState('hasViewer', this.checked)" class="rounded bg-slate-800 border-slate-600 text-sky-500" />
+              <span>180&deg; Door Viewer</span>
+            </label>
+            <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+              <input type="checkbox" id="inp-hasAptZone" onchange="updateState('hasAptZone', this.checked)" class="rounded bg-slate-800 border-slate-600 text-sky-500" />
+              <span>Apt Number Zone</span>
+            </label>
+            <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+              <input type="checkbox" id="inp-hasSignCircle" onchange="updateState('hasSignCircle', this.checked)" class="rounded bg-slate-800 border-slate-600 text-sky-500" />
+              <span>Fire Door Sign Circle</span>
+            </label>
+            <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+              <input type="checkbox" id="inp-hasKickPlate" onchange="updateState('hasKickPlate', this.checked)" class="rounded bg-slate-800 border-slate-600 text-sky-500" />
+              <span>Bottom Kick Plate</span>
+            </label>
+            <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer col-span-2">
+              <input type="checkbox" id="inp-hasGrabRail" onchange="updateState('hasGrabRail', this.checked)" class="rounded bg-slate-800 border-slate-600 text-sky-500" />
+              <span>Horizontal Grab Rail (Accessible)</span>
+            </label>
+          </div>
+
+          <!-- Vision Panel Sub-Card -->
+          <div class="p-2.5 rounded-lg bg-slate-900 border border-slate-800 space-y-2">
+            <div class="flex items-center justify-between">
+              <label class="flex items-center gap-2 text-xs font-medium text-slate-200 cursor-pointer">
+                <input type="checkbox" id="inp-hasVisionPanel" onchange="updateState('hasVisionPanel', this.checked)" class="rounded bg-slate-800 border-slate-600 text-sky-500" />
+                <span>Glazed Vision Panel</span>
+              </label>
+              <span class="text-[10px] font-mono-tech text-slate-500">FD30S / FD60S</span>
+            </div>
+            <div id="vision-panel-inputs" class="grid grid-cols-2 gap-2 pt-1">
+              <div>
+                <label class="block text-[10px] text-slate-400">VP Width (mm)</label>
+                <input type="number" id="inp-vpWidth" step="5" min="80" max="500" oninput="updateNumber('vpWidth', this.value)" class="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 text-xs font-mono-tech text-slate-100" />
+              </div>
+              <div>
+                <label class="block text-[10px] text-slate-400">VP Height (mm)</label>
+                <input type="number" id="inp-vpHeight" step="10" min="300" max="1800" oninput="updateNumber('vpHeight', this.value)" class="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 text-xs font-mono-tech text-slate-100" />
+              </div>
+              <div>
+                <label class="block text-[10px] text-slate-400">Offset From Latch (mm)</label>
+                <input type="number" id="inp-vpOffsetX" step="5" min="120" max="600" oninput="updateNumber('vpOffsetX', this.value)" class="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 text-xs font-mono-tech text-slate-100" />
+              </div>
+              <div>
+                <label class="block text-[10px] text-slate-400">Offset From Top (mm)</label>
+                <input type="number" id="inp-vpOffsetTop" step="10" min="100" max="600" oninput="updateNumber('vpOffsetTop', this.value)" class="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 text-xs font-mono-tech text-slate-100" />
+              </div>
+            </div>
+          </div>
+        </div>
+      </details>
+
+      <!-- SECTION 4: CALLOUT ANNOTATIONS -->
+      <details class="bg-slate-950/60 border border-slate-800 rounded-xl overflow-hidden">
+        <summary class="px-3.5 py-2.5 bg-slate-800/50 text-xs font-semibold uppercase tracking-wider text-slate-200 cursor-pointer flex items-center justify-between">
+          <span>4. Leader Callout Annotations</span>
+          <span class="text-purple-400 font-mono-tech text-[10px]">LEADERS</span>
+        </summary>
+        <div class="p-3.5 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] text-slate-400">Active Architectural Leaders</span>
+            <button onclick="addCallout()" class="text-[11px] text-sky-400 hover:text-sky-300 font-medium">+ Add Callout</button>
+          </div>
+          <div id="callouts-editor-list" class="space-y-2.5"></div>
+        </div>
+      </details>
+
+      <!-- SECTION 5: CAD LAYER VISIBILITY -->
+      <details class="bg-slate-950/60 border border-slate-800 rounded-xl overflow-hidden">
+        <summary class="px-3.5 py-2.5 bg-slate-800/50 text-xs font-semibold uppercase tracking-wider text-slate-200 cursor-pointer flex items-center justify-between">
+          <span>5. CAD Layer Control</span>
+          <span class="text-slate-400 font-mono-tech text-[10px]">LAYERS</span>
+        </summary>
+        <div class="p-3.5 grid grid-cols-1 gap-2 text-xs">
+          <label class="flex items-center justify-between p-1.5 rounded bg-slate-900/80 border border-slate-800/80 cursor-pointer">
+            <span class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-slate-200"></span>A-DOOR-FRAME (Architrave &amp; Lining)</span>
+            <input type="checkbox" checked onchange="toggleLayer('frame', this.checked)" class="rounded bg-slate-800 border-slate-600 text-sky-500" />
+          </label>
+          <label class="flex items-center justify-between p-1.5 rounded bg-slate-900/80 border border-slate-800/80 cursor-pointer">
+            <span class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-sky-400"></span>A-DOOR-LEAF (Leaf &amp; Rebate)</span>
+            <input type="checkbox" checked onchange="toggleLayer('leaf', this.checked)" class="rounded bg-slate-800 border-slate-600 text-sky-500" />
+          </label>
+          <label class="flex items-center justify-between p-1.5 rounded bg-slate-900/80 border border-slate-800/80 cursor-pointer">
+            <span class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>A-DOOR-SWING (Dashed Swing Lines)</span>
+            <input type="checkbox" checked onchange="toggleLayer('swing', this.checked)" class="rounded bg-slate-800 border-slate-600 text-sky-500" />
+          </label>
+          <label class="flex items-center justify-between p-1.5 rounded bg-slate-900/80 border border-slate-800/80 cursor-pointer">
+            <span class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>A-DOOR-HDWR (Hardware &amp; Glazing)</span>
+            <input type="checkbox" checked onchange="toggleLayer('hardware', this.checked)" class="rounded bg-slate-800 border-slate-600 text-sky-500" />
+          </label>
+          <label class="flex items-center justify-between p-1.5 rounded bg-slate-900/80 border border-slate-800/80 cursor-pointer">
+            <span class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-rose-400"></span>A-ANNO-DIMS (45&deg; Tick Dimensions)</span>
+            <input type="checkbox" checked onchange="toggleLayer('dims', this.checked)" class="rounded bg-slate-800 border-slate-600 text-sky-500" />
+          </label>
+          <label class="flex items-center justify-between p-1.5 rounded bg-slate-900/80 border border-slate-800/80 cursor-pointer">
+            <span class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-purple-400"></span>A-ANNO-TEXT (Leaders &amp; Schedule)</span>
+            <input type="checkbox" checked onchange="toggleLayer('annotations', this.checked)" class="rounded bg-slate-800 border-slate-600 text-sky-500" />
+          </label>
+        </div>
+      </details>
+
+      <!-- SECTION 6: SUPPLIER PRICING & IRONMONGERY (YOHOME & YONGKING) -->
+      <details open class="bg-slate-950/60 border border-slate-800 rounded-xl overflow-hidden">
+        <summary class="px-3.5 py-2.5 bg-slate-800/50 text-xs font-semibold uppercase tracking-wider text-slate-200 cursor-pointer flex items-center justify-between">
+          <span>6. Supplier Pricing &amp; Ironmongery (Yohome &amp; Yongking)</span>
+          <span class="text-emerald-400 font-mono-tech text-[10px]">QUOTES</span>
+        </summary>
+        <div class="p-3.5 space-y-3">
+
+          <!-- Door ID Selector + Quantity Input -->
+          <div class="grid grid-cols-3 gap-2">
+            <div class="col-span-2">
+              <label class="block text-[11px] font-medium text-slate-400 mb-1">Quoted Door ID (门ID编号)</label>
+              <select id="inp-quoteDoorId" onchange="selectQuoteDoorId(this.value)" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-xs font-mono-tech text-slate-100 focus:outline-none focus:border-sky-500">
+                <option value="ID-01">ID-01 (FD30S • Apt Front Door)</option>
+                <option value="ID-04">ID-04 (FD60S • Core Corridor)</option>
+                <option value="ID-05">ID-05 (FD30S • Core Stair Door)</option>
+                <option value="ID-06A">ID-06A (FD60S • Single Riser)</option>
+                <option value="ID-06B">ID-06B (FD60S • Riser Concrete)</option>
+                <option value="ID-07">ID-07 (FD60S • Double Riser)</option>
+                <option value="ID-08">ID-08 (FD60S/FDS30S • Store/Plant)</option>
+                <option value="ID-11">ID-11 (FD60S • Refuse/Recycle)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] font-medium text-slate-400 mb-1">Qty</label>
+              <input type="number" id="inp-quoteQty" min="1" step="1" oninput="updateQuoteQty(this.value)" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-mono-tech text-slate-100 focus:outline-none focus:border-sky-500" />
+            </div>
+          </div>
+
+          <!-- Active Door Rating & Quoted Baseline Pill -->
+          <div class="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-[11px]">
+            <span class="text-slate-400">Fire Rating: <strong id="quote-fire-rating" class="text-amber-400 font-mono-tech">FD30S</strong></span>
+            <span class="text-slate-400">Schedule Qty: <strong id="quote-base-qty" class="text-slate-200 font-mono-tech">189</strong></span>
+          </div>
+
+          <!-- Primary Supplier Comparison Cards: Yohome vs Yongking -->
+          <div class="grid grid-cols-1 gap-2.5">
+            <!-- Yohome CoCoP Card -->
+            <div class="p-2.5 rounded-lg bg-emerald-950/25 border border-emerald-500/35 space-y-1.5">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <div class="text-[11px] font-semibold text-emerald-300">Yohome CoCoP</div>
+                  <div class="text-[10px] text-slate-400 leading-tight">(EN1634-1 and 3) with FSC</div>
+                </div>
+                <div class="text-right">
+                  <div class="text-[10px] text-slate-400">Unit Price</div>
+                  <div id="price-yohome-unit" class="text-sm font-bold font-mono-tech text-emerald-400">$709.50</div>
+                </div>
+              </div>
+              <div class="pt-1.5 border-t border-emerald-500/20 flex items-center justify-between text-[11px]">
+                <span class="text-slate-400">Line Total (<span id="yohome-qty-lbl" class="font-mono-tech">189</span> sets):</span>
+                <span id="price-yohome-line" class="font-semibold font-mono-tech text-slate-100">$134,095.50</span>
+              </div>
+            </div>
+
+            <!-- Yongking CoCoP Card -->
+            <div class="p-2.5 rounded-lg bg-sky-950/25 border border-sky-500/35 space-y-1.5">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <div class="text-[11px] font-semibold text-sky-300">Yongking CoCoP (EN1634-1)</div>
+                  <div class="text-[10px] text-slate-400 leading-tight">EN1634-3 &amp; FSC after order (+USD 50.00/door)</div>
+                </div>
+                <div class="text-right">
+                  <div class="text-[10px] text-slate-400">Unit Price</div>
+                  <div id="price-yongking-unit" class="text-sm font-bold font-mono-tech text-sky-400">$651.57</div>
+                </div>
+              </div>
+
+              <!-- Optional +$50.00 EN1634-3 & FSC Toggle -->
+              <label class="flex items-center justify-between gap-2 pt-1 text-[10.5px] text-slate-300 cursor-pointer select-none">
+                <span class="flex items-center gap-1.5">
+                  <input type="checkbox" id="inp-yongkingExtra50" onchange="toggleYongkingExtra(this.checked)" class="rounded bg-slate-800 border-slate-600 text-sky-500" />
+                  <span>Include EN1634-3 &amp; FSC (+$50.00)</span>
+                </span>
+                <span id="yongking-delta-badge" class="font-mono-tech text-[10px] px-1.5 py-0.5 rounded bg-slate-900 text-emerald-400">-$57.93/unit</span>
+              </label>
+
+              <div class="pt-1.5 border-t border-sky-500/20 flex items-center justify-between text-[11px]">
+                <span class="text-slate-400">Line Total (<span id="yongking-qty-lbl" class="font-mono-tech">189</span> sets):</span>
+                <span id="price-yongking-line" class="font-semibold font-mono-tech text-slate-100">$123,146.73</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Other Benchmark Suppliers -->
+          <div class="p-2.5 rounded-lg bg-slate-900 border border-slate-800 space-y-1.5">
+            <div class="text-[10.5px] font-semibold uppercase tracking-wider text-slate-400">Benchmark Comparison Prices</div>
+            <div class="grid grid-cols-3 gap-1.5 text-center">
+              <div class="p-1.5 rounded bg-slate-950 border border-slate-800/80">
+                <div class="text-[9.5px] text-slate-400 leading-tight">Bastion Only<br/>EN1634-1</div>
+                <div id="price-bastion" class="text-[11px] font-mono-tech font-semibold text-slate-200 mt-1">$255.66</div>
+              </div>
+              <div class="p-1.5 rounded bg-slate-950 border border-slate-800/80">
+                <div class="text-[9.5px] text-slate-400 leading-tight">YK Door Only<br/>EN1634-1</div>
+                <div id="price-ykdoor" class="text-[11px] font-mono-tech font-semibold text-slate-200 mt-1">$280.78</div>
+              </div>
+              <div class="p-1.5 rounded bg-slate-950 border border-slate-800/80">
+                <div class="text-[9.5px] text-slate-400 leading-tight">Mexin FSC<br/>NO EN1634</div>
+                <div id="price-mexin" class="text-[11px] font-mono-tech font-semibold text-slate-200 mt-1">$290.92</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Covered vs Drawing Required Ironmongeries -->
+          <div class="space-y-2">
+            <div class="p-2.5 rounded-lg bg-slate-900 border border-slate-800 space-y-1">
+              <div class="text-[10.5px] font-semibold text-emerald-400">Yohome CoCoP Included / Test Report Covered</div>
+              <ul id="list-yohome-ironmongery" class="text-[11px] text-slate-300 space-y-0.5 list-disc list-inside leading-snug"></ul>
+            </div>
+
+            <div class="p-2.5 rounded-lg bg-slate-900 border border-slate-800 space-y-1">
+              <div class="text-[10.5px] font-semibold text-amber-400">Drawing Required Ironmongeries</div>
+              <ul id="list-drawing-ironmongery" class="text-[11px] text-slate-300 space-y-0.5 list-disc list-inside leading-snug"></ul>
+              <div id="list-ironmongery-exclusions" class="pt-1 space-y-0.5"></div>
+            </div>
+          </div>
+
+          <!-- All 8 Quoted IDs Summary Matrix + Project Totals -->
+          <div class="p-2.5 rounded-lg bg-slate-900 border border-slate-800 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-[10.5px] font-semibold uppercase tracking-wider text-slate-300">All 8 Quoted IDs Overview</span>
+              <span class="text-[10px] font-mono-tech text-slate-400">Total: 418 Doors</span>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-[10.5px] font-mono-tech border-collapse">
+                <thead>
+                  <tr class="border-b border-slate-800 text-slate-400 text-left">
+                    <th class="py-1 pr-1">ID</th>
+                    <th class="py-1 px-1 text-right">Qty</th>
+                    <th class="py-1 px-1 text-right text-emerald-400">Yohome</th>
+                    <th class="py-1 pl-1 text-right text-sky-400">Yongking</th>
+                  </tr>
+                </thead>
+                <tbody id="quote-overview-tbody" class="divide-y divide-slate-800/60"></tbody>
+                <tfoot>
+                  <tr class="border-t border-slate-700 font-semibold text-slate-100">
+                    <td class="pt-1.5 pr-1">SUM</td>
+                    <td class="pt-1.5 px-1 text-right">418</td>
+                    <td id="total-yohome-project" class="pt-1.5 px-1 text-right text-emerald-400">$283,108</td>
+                    <td id="total-yongking-project" class="pt-1.5 pl-1 text-right text-sky-400">$219,759</td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+
+            <button onclick="appendPricingToCadSchedule()" class="w-full mt-1 py-1.5 px-2.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-medium text-sky-300 transition flex items-center justify-center gap-1.5">
+              <span>+ Append Selected Quote to CAD Schedule</span>
+            </button>
+          </div>
+
+        </div>
+      </details>
+
+    </aside>
+
+    <!-- RIGHT INTERACTIVE CAD VIEWPORT -->
+    <main id="viewport-container" class="flex-1 cad-workspace relative overflow-hidden flex items-center justify-center p-4 md:p-8 cursor-grab active:cursor-grabbing">
+
+      <!-- Floating Viewport Zoom / Pan Controls -->
+      <div class="no-print absolute bottom-4 right-4 z-10 flex items-center gap-1.5 bg-slate-950/90 backdrop-blur border border-slate-800 rounded-xl p-1.5 shadow-xl">
+        <button onclick="zoomCanvas(-0.15)" class="w-8 h-8 rounded-lg hover:bg-slate-800 text-slate-200 flex items-center justify-center text-sm font-bold transition" title="Zoom Out">&minus;</button>
+        <span id="zoom-readout" class="px-2 text-xs font-mono-tech text-slate-300 min-w-[52px] text-center">85%</span>
+        <button onclick="zoomCanvas(0.15)" class="w-8 h-8 rounded-lg hover:bg-slate-800 text-slate-200 flex items-center justify-center text-sm font-bold transition" title="Zoom In">+</button>
+        <div class="h-4 w-px bg-slate-800 mx-0.5"></div>
+        <button onclick="resetView()" class="px-2.5 h-8 rounded-lg hover:bg-slate-800 text-xs font-medium text-sky-400 transition" title="Reset View">Fit Sheet</button>
+      </div>
+
+      <!-- Floating Sheet Status Pill -->
+      <div class="no-print absolute top-4 left-4 z-10 hidden sm:flex items-center gap-2 bg-slate-950/85 backdrop-blur border border-slate-800 rounded-lg px-3 py-1.5 text-[11px] font-mono-tech text-slate-300">
+        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+        <span id="status-bar-text">DOOR TYPE 01 &bull; SO: 1010&times;2110mm &bull; LEAF: 926&times;2040mm</span>
+      </div>
+
+      <!-- Transformable Architectural Sheet Container -->
+      <div id="sheet-transform-wrapper" class="transition-transform duration-75 ease-out origin-center shadow-2xl bg-white rounded-sm">
+        <svg id="cad-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 1560" class="w-[540px] sm:w-[620px] lg:w-[680px] h-auto block bg-white"></svg>
+      </div>
+
+      <!-- Toast Notification Banner -->
+      <div id="toast-banner" class="no-print fixed bottom-5 left-1/2 -translate-x-1/2 bg-slate-950 border border-sky-500/50 text-slate-100 px-4 py-2 rounded-xl shadow-2xl text-xs font-medium opacity-0 pointer-events-none transition-opacity duration-200 z-50"></div>
+    </main>
+
+  </div>
+
+  <script>
+    /**
+     * ARCHITECTURAL DOOR SCHEDULE PRESETS
+     * Extracted directly from the uploaded British Standard door elevation drawings:
+     * DOOR TYPE 01, 05, 10, 12, 14, 15, 16, 18, 19, 21, and 22.
+     */
+    const DOOR_PRESETS = {
+      TYPE_01: {
+        id: 'TYPE_01',
+        markId: 'DOOR TYPE 01',
+        subtitle: '(APARTMENT / APARTHOTEL ENTRANCE DOOR 54mm)',
+        soWidth: 1010,
+        soHeight: 2110,
+        leafWidth: 926,
+        leafHeight: 2040,
+        architraveWidth: 68,
+        frameThickness: 35,
+        isRiserBase: false,
+        skirtingHeight: 0,
+        partitionGap: 0,
+        showLeafDims: true,
+        showHandleDim: false,
+        hingeSide: 'right',
+        handleHeight: 1000,
+        hardwareType: 'lever_escutcheon',
+        hasGrabRail: false,
+        hasViewer: true,
+        hasAptZone: true,
+        hasSignCircle: false,
+        hasKickPlate: false,
+        hasVisionPanel: false,
+        vpWidth: 165,
+        vpHeight: 1380,
+        vpOffsetX: 255,
+        vpOffsetTop: 220,
+        kickPlateHeight: 220,
+        callouts: [
+          {
+            id: 'c1',
+            lines: ['ZONE FOR APT', 'NUMBER. TBC'],
+            side: 'right',
+            targetRelX: 0.68, // relative across leaf width
+            targetAffl: 1810,
+            elbowX: 185,
+            elbowY: 1810
+          },
+          {
+            id: 'c2',
+            lines: ['DOOR VIEWER', 'POSITIONED', 'CENTRAL ON', 'DOOR'],
+            side: 'right',
+            targetRelX: 0.50,
+            targetAffl: 1520,
+            elbowX: 185,
+            elbowY: 1520
+          }
+        ],
+        specs: [
+          { key: 'SECURITY RATING', value: 'PAS24' },
+          { key: 'FIRE RATING', value: 'FD30S' },
+          { key: 'ACOUSTIC RATING', value: '35 dB Rw' },
+          { key: 'FRAME', value: 'HARDWOOD' },
+          { key: 'ARCHITRAVE', value: '68x18 PRIMED MDF' },
+          { key: 'CORE', value: 'SOLID TO MEET PERFORMANCE REQUIREMENT' },
+          { key: 'LIPPINGS', value: 'HARDWOOD TO ALL EDGES' },
+          { key: 'FINISH', value: 'PRIMED FOR PAINTING' },
+          { key: 'WALL THICKNESS', value: 'TYPICALLY 202mm' },
+          { key: 'IRONMONGERY', value: '180° DOOR VIEWER\n3 No. HINGES\nLEVER HANDLE WITH THUMB TURN AND LOCKING SYSTEM\nOVERHEAD DOOR CLOSER\nALL IRONMONGERY TO COMPLY WITH PAS 24 CERTIFICATE' }
+        ]
+      },
+
+      TYPE_05: {
+        id: 'TYPE_05',
+        markId: 'DOOR TYPE 05',
+        subtitle: '(UTILITY CUPBOARD/STORE)',
+        soWidth: 810,
+        soHeight: 2110,
+        leafWidth: 726,
+        leafHeight: 2040,
+        architraveWidth: 58,
+        frameThickness: 35,
+        isRiserBase: false,
+        skirtingHeight: 0,
+        partitionGap: 0,
+        showLeafDims: true,
+        showHandleDim: false,
+        hingeSide: 'right',
+        handleHeight: 1000,
+        hardwareType: 'lever_only',
+        hasGrabRail: false,
+        hasViewer: false,
+        hasAptZone: false,
+        hasSignCircle: false,
+        hasKickPlate: false,
+        hasVisionPanel: false,
+        vpWidth: 165,
+        vpHeight: 1380,
+        vpOffsetX: 255,
+        vpOffsetTop: 220,
+        kickPlateHeight: 220,
+        callouts: [],
+        specs: [
+          { key: 'SECURITY RATING', value: 'N/A' },
+          { key: 'FIRE RATING', value: 'VARIES REFER TO SCHEDULE' },
+          { key: 'ACOUSTIC RATING', value: 'N/A' },
+          { key: 'FRAME', value: 'VARIES REFER TO SCHEDULE' },
+          { key: 'ARCHITRAVE', value: '58x18 PRIMED MDF' },
+          { key: 'CORE', value: 'SOLID' },
+          { key: 'LIPPINGS', value: 'HARDWOOD TO ALL EDGES' },
+          { key: 'FINISH', value: 'PRIMED FOR PAINTING' },
+          { key: 'WALL THICKNESS', value: 'TYPICALLY 102mm' },
+          { key: 'IRONMONGERY', value: '3 No. HINGES\nLEVER HANDLE' }
+        ]
+      },
+
+      TYPE_10: {
+        id: 'TYPE_10',
+        markId: 'DOOR TYPE 10',
+        subtitle: '(SINGLE RISER DOOR 54mm)',
+        soWidth: 910,
+        soHeight: 2005,
+        leafWidth: 836,
+        leafHeight: 1960,
+        architraveWidth: 0,
+        frameThickness: 35,
+        isRiserBase: true,
+        skirtingHeight: 100,
+        partitionGap: 50,
+        showLeafDims: false,
+        showHandleDim: false,
+        hingeSide: 'right',
+        handleHeight: 920,
+        hardwareType: 'finger_pull',
+        hasGrabRail: false,
+        hasViewer: false,
+        hasAptZone: false,
+        hasSignCircle: true,
+        hasKickPlate: false,
+        hasVisionPanel: false,
+        vpWidth: 165,
+        vpHeight: 1380,
+        vpOffsetX: 255,
+        vpOffsetTop: 220,
+        kickPlateHeight: 220,
+        callouts: [
+          {
+            id: 'c10_1',
+            lines: ['FIRE DOOR', 'KEEP', 'LOCKED SIGN'],
+            side: 'left',
+            targetRelX: 0.13,
+            targetAffl: 1640,
+            elbowX: -140,
+            elbowY: 1640
+          },
+          {
+            id: 'c10_2',
+            lines: ['FINGER PULL', 'LOCK'],
+            side: 'left',
+            targetRelX: 0.13,
+            targetAffl: 1070,
+            elbowX: -140,
+            elbowY: 1070
+          },
+          {
+            id: 'c10_3',
+            lines: ['PARTITION UNDER', 'DOOR CASING BUILT', 'IN LATER STAGES'],
+            side: 'right',
+            targetRelX: 0.94,
+            targetAffl: 70,
+            elbowX: 210,
+            elbowY: 70
+          }
+        ],
+        specs: [
+          { key: 'SECURITY RATING', value: 'BS 8621 KEY OPERATED LOCK' },
+          { key: 'FIRE RATING', value: 'VARIES REFER TO SCHEDULE' },
+          { key: 'ACOUSTIC RATING', value: 'ACOUSTIC CONSULTANT TO CONFIRM' },
+          { key: 'FRAME', value: 'HARDWOOD' },
+          { key: 'ARCHITRAVE', value: 'N/A' },
+          { key: 'CORE', value: 'SOLID' },
+          { key: 'LIPPINGS', value: 'HARDWOOD TO ALL EDGES' },
+          { key: 'FINISH', value: 'PRIMED FOR PAINTING' },
+          { key: 'WALL THICKNESS', value: 'TYPICALLY VARIES' },
+          { key: 'IRONMONGERY', value: '3 No. HINGES\n1 NO. FINGER PULL LOCK\n1 No. FIRE DOOR KEEP LOCKED SIGN' }
+        ]
+      },
+
+      TYPE_12: {
+        id: 'TYPE_12',
+        markId: 'DOOR TYPE 12',
+        subtitle: '(CLEANERS / STORE / PLANT)',
+        soWidth: 1010,
+        soHeight: 2110,
+        leafWidth: 926,
+        leafHeight: 2040,
+        architraveWidth: 58,
+        frameThickness: 35,
+        isRiserBase: false,
+        skirtingHeight: 0,
+        partitionGap: 0,
+        showLeafDims: true,
+        showHandleDim: true,
+        hingeSide: 'right',
+        handleHeight: 1000,
+        hardwareType: 'lever_escutcheon',
+        hasGrabRail: false,
+        hasViewer: false,
+        hasAptZone: false,
+        hasSignCircle: true,
+        hasKickPlate: false,
+        hasVisionPanel: false,
+        vpWidth: 165,
+        vpHeight: 1380,
+        vpOffsetX: 255,
+        vpOffsetTop: 220,
+        kickPlateHeight: 220,
+        callouts: [
+          {
+            id: 'c12_1',
+            lines: ['FIRE', 'DOOR', 'KEEP', 'LOCKED', 'SIGN'],
+            side: 'left',
+            targetRelX: 0.13,
+            targetAffl: 1500,
+            elbowX: -140,
+            elbowY: 1500
+          }
+        ],
+        specs: [
+          { key: 'SECURITY RATING', value: 'N/A' },
+          { key: 'FIRE RATING', value: 'VARIES REFER TO SCHEDULE' },
+          { key: 'ACOUSTIC RATING', value: 'N/A' },
+          { key: 'FRAME', value: 'HARDWOOD' },
+          { key: 'ARCHITRAVE', value: '58x18 PRIMED MDF' },
+          { key: 'CORE', value: 'SOLID TO MEET PERFORMANCE REQUIREMENT' },
+          { key: 'LIPPINGS', value: 'HARDWOOD TO ALL EDGES' },
+          { key: 'FINISH', value: 'PRIMED FOR PAINTING' },
+          { key: 'WALL THICKNESS', value: 'TYPICALLY VARIES' },
+          { key: 'IRONMONGERY', value: '3 No. HINGES\nLEVER HANDLE\nEURO CYLINDER, ESCUTCHEON\n2No. FIRE DOOR KEEP LOCKED SIGN\nOVERHEAD DOOR CLOSER' }
+        ]
+      },
+
+      TYPE_14: {
+        id: 'TYPE_14',
+        markId: 'DOOR TYPE 14',
+        subtitle: '(STAIR DOOR WITHIN CORE WALL)',
+        soWidth: 1035,
+        soHeight: 2110,
+        leafWidth: 926,
+        leafHeight: 2040,
+        architraveWidth: 68,
+        frameThickness: 38,
+        isRiserBase: false,
+        skirtingHeight: 0,
+        partitionGap: 0,
+        showLeafDims: true,
+        showHandleDim: false,
+        hingeSide: 'right',
+        handleHeight: 1080,
+        hardwareType: 'pull_push',
+        hasGrabRail: false,
+        hasViewer: false,
+        hasAptZone: false,
+        hasSignCircle: true,
+        hasKickPlate: true,
+        hasVisionPanel: true,
+        vpWidth: 165,
+        vpHeight: 1470,
+        vpOffsetX: 230,
+        vpOffsetTop: 195,
+        kickPlateHeight: 220,
+        callouts: [
+          {
+            id: 'c14_1',
+            lines: ['FIRE', 'DOOR', 'KEEP', 'CLOSED', 'SIGN'],
+            side: 'left',
+            targetRelX: 0.12,
+            targetAffl: 1500,
+            elbowX: -140,
+            elbowY: 1500
+          },
+          {
+            id: 'c14_2',
+            lines: ['PULL', 'HANDLE'],
+            side: 'left',
+            targetRelX: 0.13,
+            targetAffl: 1120,
+            elbowX: -140,
+            elbowY: 1120
+          },
+          {
+            id: 'c14_3',
+            lines: ['PUSH', 'PLATE'],
+            side: 'left',
+            targetRelX: 0.08,
+            targetAffl: 910,
+            elbowX: -140,
+            elbowY: 910
+          },
+          {
+            id: 'c14_4',
+            lines: ['VISION', 'PANEL'],
+            side: 'left',
+            targetRelX: 0.25,
+            targetAffl: 630,
+            elbowX: -140,
+            elbowY: 630
+          },
+          {
+            id: 'c14_5',
+            lines: ['KICK', 'PLATE'],
+            side: 'left',
+            targetRelX: 0.12,
+            targetAffl: 140,
+            elbowX: -140,
+            elbowY: 140
+          }
+        ],
+        specs: [
+          { key: 'SECURITY RATING', value: 'VARIES REFER TO SCHEDULE' },
+          { key: 'FIRE RATING', value: 'FD60S' },
+          { key: 'ACOUSTIC RATING', value: 'N/A' },
+          { key: 'FRAME', value: 'HARDWOOD' },
+          { key: 'ARCHITRAVE', value: '68x18 PRIMED MDF' },
+          { key: 'CORE', value: 'SOLID' },
+          { key: 'LIPPINGS', value: 'HARDWOOD TO ALL EDGES' },
+          { key: 'FINISH', value: 'PRIMED FOR PAINTING' },
+          { key: 'WALL THICKNESS', value: 'TYPICALLY VARIES' },
+          { key: 'IRONMONGERY', value: '3 No. HINGES\n1 PULL HANDLE, 1 PUSH PLATE\nCLOSER\nKICK PLATES BOTH SIDES\n2No. FIRE DOOR KEEP CLOSED SIGN' }
+        ]
+      },
+
+      TYPE_15: {
+        id: 'TYPE_15',
+        markId: 'DOOR TYPE 15',
+        subtitle: '(CIRCULATION DOOR WITHIN PARTITION WALL)',
+        soWidth: 1010,
+        soHeight: 2110,
+        leafWidth: 926,
+        leafHeight: 2040,
+        architraveWidth: 68,
+        frameThickness: 35,
+        isRiserBase: false,
+        skirtingHeight: 0,
+        partitionGap: 0,
+        showLeafDims: true,
+        showHandleDim: false,
+        hingeSide: 'right',
+        handleHeight: 1080,
+        hardwareType: 'pull_push',
+        hasGrabRail: false,
+        hasViewer: false,
+        hasAptZone: false,
+        hasSignCircle: true,
+        hasKickPlate: true,
+        hasVisionPanel: true,
+        vpWidth: 165,
+        vpHeight: 1470,
+        vpOffsetX: 230,
+        vpOffsetTop: 195,
+        kickPlateHeight: 220,
+        callouts: [
+          { id: 'c15_1', lines: ['FIRE', 'DOOR', 'KEEP', 'CLOSED', 'SIGN'], side: 'left', targetRelX: 0.12, targetAffl: 1500, elbowX: -140, elbowY: 1500 },
+          { id: 'c15_2', lines: ['PULL', 'HANDLE'], side: 'left', targetRelX: 0.13, targetAffl: 1120, elbowX: -140, elbowY: 1120 },
+          { id: 'c15_3', lines: ['PUSH', 'PLATE'], side: 'left', targetRelX: 0.08, targetAffl: 910, elbowX: -140, elbowY: 910 },
+          { id: 'c15_4', lines: ['VISION', 'PANEL'], side: 'left', targetRelX: 0.25, targetAffl: 630, elbowX: -140, elbowY: 630 },
+          { id: 'c15_5', lines: ['KICK', 'PLATE'], side: 'left', targetRelX: 0.12, targetAffl: 140, elbowX: -140, elbowY: 140 }
+        ],
+        specs: [
+          { key: 'SECURITY RATING', value: 'VARIES REFER TO SCHEDULE' },
+          { key: 'FIRE RATING', value: 'FD60S' },
+          { key: 'ACOUSTIC RATING', value: 'N/A' },
+          { key: 'FRAME', value: 'HARDWOOD' },
+          { key: 'ARCHITRAVE', value: '68x18 PRIMED MDF' },
+          { key: 'CORE', value: 'SOLID' },
+          { key: 'LIPPINGS', value: 'HARDWOOD TO ALL EDGES' },
+          { key: 'FINISH', value: 'PRIMED FOR PAINTING' },
+          { key: 'WALL THICKNESS', value: 'TYPICALLY 137mm' },
+          { key: 'IRONMONGERY', value: '3 No. HINGES\n1 PULL HANDLE, 1 PUSH PLATE\nCLOSER\nKICK PLATES BOTH SIDES\n2No. FIRE DOOR KEEP CLOSED SIGN' }
+        ]
+      },
+
+      TYPE_16: {
+        id: 'TYPE_16',
+        markId: 'DOOR TYPE 16',
+        subtitle: '(CIRCULATION DOOR FD30S)',
+        soWidth: 1010,
+        soHeight: 2110,
+        leafWidth: 926,
+        leafHeight: 2040,
+        architraveWidth: 68,
+        frameThickness: 35,
+        isRiserBase: false,
+        skirtingHeight: 0,
+        partitionGap: 0,
+        showLeafDims: true,
+        showHandleDim: false,
+        hingeSide: 'right',
+        handleHeight: 1080,
+        hardwareType: 'pull_push',
+        hasGrabRail: false,
+        hasViewer: false,
+        hasAptZone: false,
+        hasSignCircle: true,
+        hasKickPlate: true,
+        hasVisionPanel: true,
+        vpWidth: 165,
+        vpHeight: 1470,
+        vpOffsetX: 230,
+        vpOffsetTop: 195,
+        kickPlateHeight: 220,
+        callouts: [
+          { id: 'c16_1', lines: ['FIRE', 'DOOR', 'KEEP', 'CLOSED', 'SIGN'], side: 'left', targetRelX: 0.12, targetAffl: 1500, elbowX: -140, elbowY: 1500 },
+          { id: 'c16_2', lines: ['PULL', 'HANDLE'], side: 'left', targetRelX: 0.13, targetAffl: 1120, elbowX: -140, elbowY: 1120 },
+          { id: 'c16_3', lines: ['PUSH', 'PLATE'], side: 'left', targetRelX: 0.08, targetAffl: 910, elbowX: -140, elbowY: 910 },
+          { id: 'c16_4', lines: ['VISION', 'PANEL'], side: 'left', targetRelX: 0.25, targetAffl: 630, elbowX: -140, elbowY: 630 },
+          { id: 'c16_5', lines: ['KICK', 'PLATE'], side: 'left', targetRelX: 0.12, targetAffl: 140, elbowX: -140, elbowY: 140 }
+        ],
+        specs: [
+          { key: 'SECURITY RATING', value: 'VARIES REFER TO SCHEDULE' },
+          { key: 'FIRE RATING', value: 'FD30S' },
+          { key: 'ACOUSTIC RATING', value: 'N/A' },
+          { key: 'FRAME', value: 'HARDWOOD' },
+          { key: 'ARCHITRAVE', value: '68x18 PRIMED MDF' },
+          { key: 'CORE', value: 'SOLID' },
+          { key: 'LIPPINGS', value: 'HARDWOOD TO ALL EDGES' },
+          { key: 'FINISH', value: 'PRIMED FOR PAINTING' },
+          { key: 'WALL THICKNESS', value: 'TYPICALLY 137mm' },
+          { key: 'IRONMONGERY', value: '3 No. HINGES\n1 PULL HANDLE, 1 PUSH PLATE\nCLOSER\nKICK PLATES BOTH SIDES\n2No. FIRE DOOR KEEP CLOSED SIGN' }
+        ]
+      },
+
+      TYPE_18: {
+        id: 'TYPE_18',
+        markId: 'DOOR TYPE 18',
+        subtitle: '(SINGLE RISER DOOR 54mm)',
+        soWidth: 625,
+        soHeight: 2005,
+        leafWidth: 551,
+        leafHeight: 1960,
+        architraveWidth: 0,
+        frameThickness: 35,
+        isRiserBase: true,
+        skirtingHeight: 100,
+        partitionGap: 25,
+        showLeafDims: false,
+        showHandleDim: false,
+        hingeSide: 'right',
+        handleHeight: 920,
+        hardwareType: 'finger_pull',
+        hasGrabRail: false,
+        hasViewer: false,
+        hasAptZone: false,
+        hasSignCircle: true,
+        hasKickPlate: false,
+        hasVisionPanel: false,
+        vpWidth: 165,
+        vpHeight: 1380,
+        vpOffsetX: 255,
+        vpOffsetTop: 220,
+        kickPlateHeight: 220,
+        callouts: [
+          { id: 'c18_1', lines: ['FIRE', 'DOOR', 'KEEP', 'LOCKED', 'SIGN'], side: 'left', targetRelX: 0.20, targetAffl: 1600, elbowX: -125, elbowY: 1600 },
+          { id: 'c18_2', lines: ['FINGER', 'PULL', 'LOCK'], side: 'left', targetRelX: 0.20, targetAffl: 1040, elbowX: -125, elbowY: 1040 },
+          { id: 'c18_3', lines: ['PARTITION', 'UNDER DOOR', 'CASING BUILT', 'IN LATER', 'STAGES'], side: 'right', targetRelX: 0.42, targetAffl: 100, elbowX: 290, elbowY: 360 }
+        ],
+        specs: [
+          { key: 'SECURITY RATING', value: 'BS 8621 KEY OPERATED LOCK' },
+          { key: 'FIRE RATING', value: 'VARIES REFER TO SCHEDULE' },
+          { key: 'ACOUSTIC RATING', value: 'ACOUSTIC CONSULTANT TO CONFIRM' },
+          { key: 'FRAME', value: 'HARDWOOD' },
+          { key: 'ARCHITRAVE', value: 'N/A' },
+          { key: 'CORE', value: 'SOLID' },
+          { key: 'LIPPINGS', value: 'HARDWOOD TO ALL EDGES' },
+          { key: 'FINISH', value: 'PRIMED FOR PAINTING' },
+          { key: 'WALL THICKNESS', value: 'TYPICALLY VARIES' },
+          { key: 'IRONMONGERY', value: '3 No. HINGES\n1 NO. FINGER PULL LOCK\n1 No. FIRE DOOR KEEP LOCKED SIGN' }
+        ]
+      },
+
+      TYPE_19: {
+        id: 'TYPE_19',
+        markId: 'DOOR TYPE 19',
+        subtitle: '(STAIR DOOR - NO VISION PANEL)',
+        soWidth: 1010,
+        soHeight: 2110,
+        leafWidth: 926,
+        leafHeight: 2040,
+        architraveWidth: 58,
+        frameThickness: 35,
+        isRiserBase: false,
+        skirtingHeight: 0,
+        partitionGap: 0,
+        showLeafDims: true,
+        showHandleDim: false,
+        hingeSide: 'right',
+        handleHeight: 1080,
+        hardwareType: 'pull_push',
+        hasGrabRail: false,
+        hasViewer: false,
+        hasAptZone: false,
+        hasSignCircle: true,
+        hasKickPlate: true,
+        hasVisionPanel: false,
+        vpWidth: 165,
+        vpHeight: 1470,
+        vpOffsetX: 230,
+        vpOffsetTop: 195,
+        kickPlateHeight: 220,
+        callouts: [
+          { id: 'c19_1', lines: ['FIRE', 'DOOR', 'KEEP', 'CLOSED', 'SIGN'], side: 'left', targetRelX: 0.12, targetAffl: 1500, elbowX: -140, elbowY: 1500 },
+          { id: 'c19_2', lines: ['PULL', 'HANDLE'], side: 'left', targetRelX: 0.13, targetAffl: 1120, elbowX: -140, elbowY: 1120 },
+          { id: 'c19_3', lines: ['PUSH', 'PLATE'], side: 'left', targetRelX: 0.08, targetAffl: 910, elbowX: -140, elbowY: 910 },
+          { id: 'c19_4', lines: ['KICK', 'PLATE'], side: 'left', targetRelX: 0.12, targetAffl: 140, elbowX: -140, elbowY: 140 }
+        ],
+        specs: [
+          { key: 'SECURITY RATING', value: 'VARIES REFER TO SCHEDULE' },
+          { key: 'FIRE RATING', value: 'VARIES REFER TO SCHEDULE' },
+          { key: 'ACOUSTIC RATING', value: 'N/A' },
+          { key: 'FRAME', value: 'TO SUIT FIRE RATING' },
+          { key: 'ARCHITRAVE', value: '58x18 PRIMED MDF' },
+          { key: 'CORE', value: 'SOLID' },
+          { key: 'LIPPINGS', value: 'HARDWOOD TO ALL EDGES' },
+          { key: 'FINISH', value: 'PRIMED FOR PAINTING' },
+          { key: 'WALL THICKNESS', value: 'TYPICALLY 137mm' },
+          { key: 'IRONMONGERY', value: '3 No. HINGES\n1 PULL HANDLE, 1 PUSH PLATE\nCLOSER\nKICK PLATES BOTH SIDES\n2No. FIRE DOOR KEEP CLOSED SIGN' }
+        ]
+      },
+
+      TYPE_21: {
+        id: 'TYPE_21',
+        markId: 'DOOR TYPE 21',
+        subtitle: '(INTERCONNECTING DOORS - 2No. LEAF)',
+        soWidth: 1010,
+        soHeight: 2110,
+        leafWidth: 926,
+        leafHeight: 2040,
+        architraveWidth: 58,
+        frameThickness: 35,
+        isRiserBase: false,
+        skirtingHeight: 0,
+        partitionGap: 0,
+        showLeafDims: true,
+        showHandleDim: false,
+        hingeSide: 'right',
+        handleHeight: 1000,
+        hardwareType: 'lever_thumbturn',
+        hasGrabRail: false,
+        hasViewer: false,
+        hasAptZone: false,
+        hasSignCircle: false,
+        hasKickPlate: false,
+        hasVisionPanel: false,
+        vpWidth: 165,
+        vpHeight: 1380,
+        vpOffsetX: 255,
+        vpOffsetTop: 220,
+        kickPlateHeight: 220,
+        callouts: [
+          {
+            id: 'c21_1',
+            lines: ['THUMB', 'TURN', 'LOCK'],
+            side: 'left',
+            targetRelX: 0.13,
+            targetAffl: 870,
+            elbowX: -140,
+            elbowY: 740,
+            orthogonalUp: true
+          }
+        ],
+        specs: [
+          { key: 'SECURITY RATING', value: 'PAS24' },
+          { key: 'FIRE RATING', value: 'FD30S' },
+          { key: 'ACOUSTIC RATING', value: '37 dB Rw (EACH DOOR)' },
+          { key: 'FRAME', value: 'HARDWOOD' },
+          { key: 'ARCHITRAVE', value: '58x18 PRIMED MDF' },
+          { key: 'CORE', value: 'SOLID TO MEET PERFORMANCE REQUIREMENT' },
+          { key: 'LIPPINGS', value: 'HARDWOOD TO ALL EDGES' },
+          { key: 'FINISH', value: 'PRIMED FOR PAINTING' },
+          { key: 'WALL THICKNESS', value: 'TYPICALLY 202mm' },
+          { key: 'IRONMONGERY', value: '3 No. HINGES\nLEVER HANDLE WITH LOCKING SYSTEM (1no. TO EACH LEAF- ROOM SIDE ONLY)\nALL IRONMONGERY TO COMPLY WITH PAS 24 CERTIFICATE' }
+        ]
+      },
+
+      TYPE_22: {
+        id: 'TYPE_22',
+        markId: 'DOOR TYPE 22',
+        subtitle: '(ACCESSIBLE BATHROOM)',
+        soWidth: 1010,
+        soHeight: 2110,
+        leafWidth: 926,
+        leafHeight: 2040,
+        architraveWidth: 68,
+        frameThickness: 35,
+        isRiserBase: false,
+        skirtingHeight: 0,
+        partitionGap: 0,
+        showLeafDims: true,
+        showHandleDim: false,
+        hingeSide: 'right',
+        handleHeight: 1000,
+        hardwareType: 'lever_thumbturn',
+        hasGrabRail: true,
+        hasViewer: false,
+        hasAptZone: false,
+        hasSignCircle: false,
+        hasKickPlate: false,
+        hasVisionPanel: false,
+        vpWidth: 165,
+        vpHeight: 1380,
+        vpOffsetX: 255,
+        vpOffsetTop: 220,
+        kickPlateHeight: 220,
+        callouts: [
+          {
+            id: 'c22_1',
+            lines: ['THUMB', 'TURN', 'LOCK'],
+            side: 'left',
+            targetRelX: 0.13,
+            targetAffl: 870,
+            elbowX: -140,
+            elbowY: 740,
+            orthogonalUp: true
+          }
+        ],
+        specs: [
+          { key: 'SECURITY RATING', value: 'N/A' },
+          { key: 'FIRE RATING', value: 'NONE' },
+          { key: 'ACOUSTIC RATING', value: 'N/A' },
+          { key: 'FRAME', value: 'SOFTWOOD' },
+          { key: 'ARCHITRAVE', value: '68x18 PRIMED MDF' },
+          { key: 'CORE', value: 'SOLID' },
+          { key: 'LIPPINGS', value: 'HARDWOOD TO ALL EDGES' },
+          { key: 'FINISH', value: 'PRIMED FOR PAINTING' },
+          { key: 'WALL THICKNESS', value: 'TYPICALLY 102mm' },
+          { key: 'IRONMONGERY', value: 'S/S WASHERED BUTT HINGES, QUANTITY, DUTY & SIZE TO SUIT DOOR SIZE\nLEVER HANDLE WITH BATHROOM LOCK SET\nSATIN S/S HORIZONTAL GRAB RAIL TO INSIDE FACE OF DOOR' }
+        ]
+      }
+    };
+
+    /**
+     * SUPPLIER QUOTATION & IRONMONGERY SCHEDULE DATA
+     * Extracted directly from the supplier quotation comparison sheets (Yohome & Yongking).
+     */
+    const SUPPLIER_QUOTES = {
+      'ID-01': {
+        id: 'ID-01',
+        label: 'Apartment Front Door (SO 1010x2110)',
+        qty: 189,
+        fireRating: 'FD30S',
+        yohomeCoCoP: 709.5,
+        yongkingCoCoP: 651.57,
+        bastionOnly: 255.659,
+        ykDoorOnly: 280.78,
+        mexinFsc: 290.92,
+        yohomeCovered: [
+          'CE split lock / escutcheon lock × 1',
+          'CE butt hinges (swing door hinges) × 4',
+          'CE surface-mounted door closer × 1',
+          'CE bottom door seal / drop seal × 1',
+          'Door viewer / peephole × 1 (same as tested sample)'
+        ],
+        drawingRequired: [
+          'CE split lock / escutcheon lock × 1',
+          'CE butt hinges (swing door hinges) × 4',
+          'CE surface-mounted door closer × 1',
+          'CE bottom door seal / drop seal × 1',
+          'Door viewer / peephole × 1 (same as tested sample)'
+        ],
+        exclusions: []
+      },
+      'ID-04': {
+        id: 'ID-04',
+        label: 'Core Corridor Door (SO 1010x2110)',
+        qty: 67,
+        fireRating: 'FD60S',
+        yohomeCoCoP: 835,
+        yongkingCoCoP: 452.25,
+        bastionOnly: 331.619,
+        ykDoorOnly: 414.97,
+        mexinFsc: null,
+        yohomeCovered: ['NA'],
+        drawingRequired: ['NA'],
+        exclusions: []
+      },
+      'ID-05': {
+        id: 'ID-05',
+        label: 'Core Stair Door (SO 1035x2143)',
+        qty: 44,
+        fireRating: 'FD30S',
+        yohomeCoCoP: 714,
+        yongkingCoCoP: 361.23,
+        bastionOnly: 263.201,
+        ykDoorOnly: 256.63,
+        mexinFsc: 553.99,
+        yohomeCovered: [
+          'CE split lock / escutcheon lock × 1',
+          'CE butt hinges (swing door hinges) × 4',
+          'CE surface-mounted door closer × 1',
+          'CE bottom door seal / drop seal × 1'
+        ],
+        drawingRequired: [
+          'CE split lock / escutcheon lock × 1',
+          'CE butt hinges (swing door hinges) × 4',
+          'CE surface-mounted door closer × 1',
+          'CE bottom door seal / drop seal × 1'
+        ],
+        exclusions: [
+          'Kick plate x 1 ~ RMB 65.00 (Report no included) [DDKP001: 1000x150x1.2mm SS304 Satin]',
+          'Push plate x 1 ~ RMB 18.00 (Report no included) [DDSP005: 100x300x1.5mm SS304 Satin]'
+        ]
+      },
+      'ID-06A': {
+        id: 'ID-06A',
+        label: 'Core Single Riser Door (SO 910x1960)',
+        qty: 66,
+        fireRating: 'FD60S',
+        yohomeCoCoP: 485.5,
+        yongkingCoCoP: 309.98,
+        bastionOnly: 224.384,
+        ykDoorOnly: 261.98,
+        mexinFsc: 252.7,
+        yohomeCovered: [
+          'CE split lock / escutcheon lock × 1',
+          'CE butt hinges (swing door hinges) × 4'
+        ],
+        drawingRequired: [
+          'CE split lock / escutcheon lock × 1',
+          'CE butt hinges (swing door hinges) × 4'
+        ],
+        exclusions: []
+      },
+      'ID-06B': {
+        id: 'ID-06B',
+        label: 'Core Single Riser Door Concrete Wall (SO 935x1985)',
+        qty: 22,
+        fireRating: 'FD60S',
+        yohomeCoCoP: 581,
+        yongkingCoCoP: 317.51,
+        bastionOnly: 230.05625,
+        ykDoorOnly: 263.29,
+        mexinFsc: 259.63,
+        yohomeCovered: [
+          'CE split lock / escutcheon lock × 1',
+          'CE butt hinges (swing door hinges) × 4'
+        ],
+        drawingRequired: [
+          'CE split lock / escutcheon lock × 1',
+          'CE butt hinges (swing door hinges) × 4'
+        ],
+        exclusions: []
+      },
+      'ID-07': {
+        id: 'ID-07',
+        label: 'Core Double Riser Door (SO 1610x1960)',
+        qty: 22,
+        fireRating: 'FD60S',
+        yohomeCoCoP: 972.5,
+        yongkingCoCoP: 520.61,
+        bastionOnly: 383.144,
+        ykDoorOnly: 477.28,
+        mexinFsc: null,
+        yohomeCovered: ['NA'],
+        drawingRequired: ['NA'],
+        exclusions: []
+      },
+      'ID-08': {
+        id: 'ID-08',
+        label: 'Ground Floor Parcel / Cycle / Plant / Storage / Bin Door',
+        qty: 6,
+        fireRating: 'FD60S / FDS30S',
+        yohomeCoCoP: 698.5,
+        yongkingCoCoP: 351.47,
+        bastionOnly: 255.659,
+        ykDoorOnly: 321.06,
+        mexinFsc: 426.31,
+        yohomeCovered: [
+          'CE split lock / escutcheon lock × 1',
+          'CE butt hinges (swing door hinges) × 4',
+          'CE surface-mounted door closer × 1',
+          'CE bottom door seal / drop seal × 1'
+        ],
+        drawingRequired: [
+          'CE split lock / escutcheon lock × 1',
+          'CE butt hinges (swing door hinges) × 4',
+          'CE surface-mounted door closer × 1',
+          'CE bottom door seal / drop seal × 1'
+        ],
+        exclusions: [
+          'Kick plate x 1 ~ RMB 65.00 (Report no included) [DDKP001: 1000x150x1.2mm SS304 Satin]',
+          'Push plate x 1 ~ RMB 18.00 (Report no included) [DDSP005: 100x300x1.5mm SS304 Satin]'
+        ]
+      },
+      'ID-11': {
+        id: 'ID-11',
+        label: 'Ground Floor Refuse to Recycle Door (SO 1810x2110)',
+        qty: 2,
+        fireRating: 'FD60S',
+        yohomeCoCoP: 960,
+        yongkingCoCoP: 553.03,
+        bastionOnly: 407.579,
+        ykDoorOnly: 407.06,
+        mexinFsc: null,
+        yohomeCovered: ['— (Not specified on sheet)'],
+        drawingRequired: ['— (Not specified on sheet)'],
+        exclusions: []
+      }
+    };
+
+    const PRESET_TO_QUOTE_MAP = {
+      TYPE_01: 'ID-01',
+      TYPE_14: 'ID-04',
+      TYPE_15: 'ID-04',
+      TYPE_16: 'ID-04',
+      TYPE_19: 'ID-05',
+      TYPE_10: 'ID-06A',
+      TYPE_18: 'ID-06B',
+      TYPE_12: 'ID-08'
+    };
+
+    let selectedQuoteId = 'ID-01';
+    let selectedQuoteQty = 189;
+    let includeYongkingExtra50 = false;
+
+    // Deep clone helper
+    function cloneObj(obj) {
+      return JSON.parse(JSON.stringify(obj));
+    }
+
+    // Application State
+    let state = cloneObj(DOOR_PRESETS.TYPE_01);
+    let viewMode = 'single'; // 'single' | 'grid'
+    let layers = {
+      frame: true,
+      leaf: true,
+      swing: true,
+      hardware: true,
+      dims: true,
+      annotations: true
+    };
+
+    // Viewport Pan & Zoom State
+    let zoom = 0.85;
+    let panX = 0;
+    let panY = 0;
+    let isPanning = false;
+    let startPanX = 0;
+    let startPanY = 0;
+
+    // SVG Coordinate Constants (Scale: 1mm = 0.45 SVG units for crisp legibility on 1100x1560 sheet)
+    const SCALE = 0.44;
+    const DATUM_Y_SINGLE = 1040;
+    const CENTER_X_SINGLE = 500;
+
+    /**
+     * Load any of the preset door types
+     */
+    function loadPreset(presetKey) {
+      if (!DOOR_PRESETS[presetKey]) return;
+      state = cloneObj(DOOR_PRESETS[presetKey]);
+      document.getElementById('top-preset-select').value = presetKey;
+      if (PRESET_TO_QUOTE_MAP[presetKey]) {
+        selectedQuoteId = PRESET_TO_QUOTE_MAP[presetKey];
+        selectedQuoteQty = SUPPLIER_QUOTES[selectedQuoteId].qty;
+      }
+      syncInputsFromState();
+      renderSupplierPricing();
+      render();
+      showToast(`Loaded ${state.markId} ${state.subtitle}`);
+    }
+
+    function formatCurrency(val) {
+      if (val === null || val === undefined || isNaN(val)) return 'NA';
+      return '$' + Number(val).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function selectQuoteDoorId(quoteId) {
+      if (!SUPPLIER_QUOTES[quoteId]) return;
+      selectedQuoteId = quoteId;
+      selectedQuoteQty = SUPPLIER_QUOTES[quoteId].qty;
+      renderSupplierPricing();
+    }
+
+    function updateQuoteQty(val) {
+      const n = parseInt(val, 10);
+      if (!isNaN(n) && n >= 0) {
+        selectedQuoteQty = n;
+        renderSupplierPricing();
+      }
+    }
+
+    function toggleYongkingExtra(checked) {
+      includeYongkingExtra50 = checked;
+      renderSupplierPricing();
+    }
+
+    function renderSupplierPricing() {
+      const q = SUPPLIER_QUOTES[selectedQuoteId];
+      if (!q) return;
+
+      const selEl = document.getElementById('inp-quoteDoorId');
+      if (selEl) selEl.value = selectedQuoteId;
+      const qtyEl = document.getElementById('inp-quoteQty');
+      if (qtyEl && document.activeElement !== qtyEl) qtyEl.value = selectedQuoteQty;
+
+      document.getElementById('quote-fire-rating').textContent = q.fireRating;
+      document.getElementById('quote-base-qty').textContent = q.qty;
+
+      const yohomeUnit = q.yohomeCoCoP;
+      const yohomeLine = yohomeUnit * selectedQuoteQty;
+      document.getElementById('price-yohome-unit').textContent = formatCurrency(yohomeUnit);
+      document.getElementById('yohome-qty-lbl').textContent = selectedQuoteQty;
+      document.getElementById('price-yohome-line').textContent = formatCurrency(yohomeLine);
+
+      const yongkingUnit = q.yongkingCoCoP + (includeYongkingExtra50 ? 50.0 : 0);
+      const yongkingLine = yongkingUnit * selectedQuoteQty;
+      document.getElementById('price-yongking-unit').textContent = formatCurrency(yongkingUnit);
+      document.getElementById('yongking-qty-lbl').textContent = selectedQuoteQty;
+      document.getElementById('price-yongking-line').textContent = formatCurrency(yongkingLine);
+
+      const diff = yongkingUnit - yohomeUnit;
+      const deltaBadge = document.getElementById('yongking-delta-badge');
+      if (diff <= 0) {
+        deltaBadge.textContent = `-$${Math.abs(diff).toFixed(2)}/unit`;
+        deltaBadge.className = 'font-mono-tech text-[10px] px-1.5 py-0.5 rounded bg-slate-900 text-emerald-400';
+      } else {
+        deltaBadge.textContent = `+$${diff.toFixed(2)}/unit`;
+        deltaBadge.className = 'font-mono-tech text-[10px] px-1.5 py-0.5 rounded bg-slate-900 text-amber-400';
+      }
+
+      document.getElementById('price-bastion').textContent = q.bastionOnly !== null ? '$' + Number(q.bastionOnly).toFixed(2) : 'NA';
+      document.getElementById('price-ykdoor').textContent = q.ykDoorOnly !== null ? '$' + Number(q.ykDoorOnly).toFixed(2) : 'NA';
+      document.getElementById('price-mexin').textContent = q.mexinFsc !== null ? '$' + Number(q.mexinFsc).toFixed(2) : 'NA';
+
+      const yohomeListEl = document.getElementById('list-yohome-ironmongery');
+      yohomeListEl.innerHTML = q.yohomeCovered.map(item => `<li>${escapeHtml(item)}</li>`).join('');
+
+      const drawingListEl = document.getElementById('list-drawing-ironmongery');
+      drawingListEl.innerHTML = q.drawingRequired.map(item => `<li>${escapeHtml(item)}</li>`).join('');
+
+      const exclEl = document.getElementById('list-ironmongery-exclusions');
+      exclEl.innerHTML = q.exclusions.map(ex => `<div class="text-[10.5px] font-medium text-rose-400 leading-snug">&bull; ${escapeHtml(ex)}</div>`).join('');
+
+      // Render All 8 IDs Overview Table
+      const tbody = document.getElementById('quote-overview-tbody');
+      let sumYohome = 0;
+      let sumYongking = 0;
+      tbody.innerHTML = Object.values(SUPPLIER_QUOTES).map(row => {
+        const ykEffective = row.yongkingCoCoP + (includeYongkingExtra50 ? 50.0 : 0);
+        sumYohome += row.yohomeCoCoP * row.qty;
+        sumYongking += ykEffective * row.qty;
+        const isCurrent = row.id === selectedQuoteId;
+        return `
+          <tr onclick="selectQuoteDoorId('${row.id}')" class="cursor-pointer transition ${isCurrent ? 'bg-sky-500/20 text-white font-semibold' : 'text-slate-300 hover:bg-slate-800/60'}">
+            <td class="py-1 pr-1">${row.id}</td>
+            <td class="py-1 px-1 text-right">${row.qty}</td>
+            <td class="py-1 px-1 text-right text-emerald-400">${row.yohomeCoCoP.toFixed(2)}</td>
+            <td class="py-1 pl-1 text-right text-sky-400">${ykEffective.toFixed(2)}</td>
+          </tr>
+        `;
+      }).join('');
+
+      document.getElementById('total-yohome-project').textContent = '$' + Math.round(sumYohome).toLocaleString('en-US');
+      document.getElementById('total-yongking-project').textContent = '$' + Math.round(sumYongking).toLocaleString('en-US');
+    }
+
+    function appendPricingToCadSchedule() {
+      const q = SUPPLIER_QUOTES[selectedQuoteId];
+      if (!q) return;
+      const ykEffective = q.yongkingCoCoP + (includeYongkingExtra50 ? 50.0 : 0);
+      const ykSuffix = includeYongkingExtra50 ? ' (INCL. +$50 EN1634-3 & FSC)' : ' (EN1634-1 ONLY)';
+      const summaryVal = `${q.id} (QTY ${selectedQuoteQty}, ${q.fireRating}) | YOHOME CoCoP: ${formatCurrency(q.yohomeCoCoP)}/SET | YONGKING CoCoP: ${formatCurrency(ykEffective)}/SET${ykSuffix}`;
+
+      const existingIdx = state.specs.findIndex(r => r.key === 'SUPPLIER QUOTATION');
+      if (existingIdx >= 0) {
+        state.specs[existingIdx].value = summaryVal;
+      } else {
+        state.specs.push({ key: 'SUPPLIER QUOTATION', value: summaryVal });
+      }
+      renderSpecsEditor();
+      render();
+      showToast(`Added ${q.id} Yohome & Yongking quote to CAD schedule`);
+    }
+
+    function setViewMode(mode) {
+      viewMode = mode;
+      const activeCls = 'bg-sky-600 text-white';
+      const inactiveCls = 'text-slate-400 hover:text-slate-200';
+
+      const bSingle = document.getElementById('btn-mode-single');
+      const bGrid = document.getElementById('btn-mode-grid');
+      if (bSingle && bGrid) {
+        bSingle.className = `px-2.5 py-1 rounded-md text-xs font-medium transition ${mode === 'single' ? activeCls : inactiveCls}`;
+        bGrid.className = `px-2.5 py-1 rounded-md text-xs font-medium transition ${mode === 'grid' ? activeCls : inactiveCls}`;
+      }
+      const bSingleSm = document.getElementById('btn-mode-single-sm');
+      const bGridSm = document.getElementById('btn-mode-grid-sm');
+      if (bSingleSm && bGridSm) {
+        bSingleSm.className = `flex-1 py-1.5 rounded-md text-xs font-medium ${mode === 'single' ? activeCls : 'text-slate-400'}`;
+        bGridSm.className = `flex-1 py-1.5 rounded-md text-xs font-medium ${mode === 'grid' ? activeCls : 'text-slate-400'}`;
+      }
+      resetView();
+      render();
+    }
+
+    function updateState(key, val) {
+      state[key] = val;
+      if (key === 'isRiserBase') {
+        if (val && state.skirtingHeight === 0) {
+          state.skirtingHeight = 100;
+          state.partitionGap = 50;
+        }
+        syncInputsFromState();
+      }
+      if (key === 'hasVisionPanel') {
+        syncInputsFromState();
+      }
+      render();
+    }
+
+    function updateNumber(key, val) {
+      const parsed = parseFloat(val);
+      if (!isNaN(parsed)) {
+        state[key] = parsed;
+        render();
+      }
+    }
+
+    function toggleLayer(layerName, checked) {
+      layers[layerName] = checked;
+      render();
+    }
+
+    /**
+     * Synchronize HTML Sidebar Form Inputs with Current State
+     */
+    function syncInputsFromState() {
+      document.getElementById('inp-markId').value = state.markId;
+      document.getElementById('inp-subtitle').value = state.subtitle;
+      document.getElementById('inp-soWidth').value = state.soWidth;
+      document.getElementById('inp-soHeight').value = state.soHeight;
+      document.getElementById('inp-leafWidth').value = state.leafWidth;
+      document.getElementById('inp-leafHeight').value = state.leafHeight;
+      document.getElementById('inp-architraveWidth').value = String(state.architraveWidth);
+      document.getElementById('inp-frameThickness').value = state.frameThickness;
+      document.getElementById('inp-isRiserBase').checked = state.isRiserBase;
+      document.getElementById('inp-skirtingHeight').value = state.skirtingHeight;
+      document.getElementById('inp-partitionGap').value = state.partitionGap;
+      document.getElementById('riser-controls').style.opacity = state.isRiserBase ? '1' : '0.45';
+
+      document.getElementById('inp-showLeafDims').checked = state.showLeafDims;
+      document.getElementById('inp-showHandleDim').checked = state.showHandleDim;
+      document.getElementById('inp-hingeSide').value = state.hingeSide;
+      document.getElementById('inp-handleHeight').value = state.handleHeight;
+      document.getElementById('inp-hardwareType').value = state.hardwareType;
+      document.getElementById('inp-hasGrabRail').checked = Boolean(state.hasGrabRail);
+      document.getElementById('inp-hasViewer').checked = state.hasViewer;
+      document.getElementById('inp-hasAptZone').checked = state.hasAptZone;
+      document.getElementById('inp-hasSignCircle').checked = state.hasSignCircle;
+      document.getElementById('inp-hasKickPlate').checked = state.hasKickPlate;
+      document.getElementById('inp-hasVisionPanel').checked = state.hasVisionPanel;
+
+      document.getElementById('inp-vpWidth').value = state.vpWidth;
+      document.getElementById('inp-vpHeight').value = state.vpHeight;
+      document.getElementById('inp-vpOffsetX').value = state.vpOffsetX;
+      document.getElementById('inp-vpOffsetTop').value = state.vpOffsetTop;
+      document.getElementById('vision-panel-inputs').style.opacity = state.hasVisionPanel ? '1' : '0.45';
+
+      renderSpecsEditor();
+      renderCalloutsEditor();
+    }
+
+    function renderSpecsEditor() {
+      const container = document.getElementById('specs-editor-list');
+      container.innerHTML = '';
+      state.specs.forEach((row, idx) => {
+        const div = document.createElement('div');
+        div.className = 'p-2 rounded-lg bg-slate-900 border border-slate-800 space-y-1.5';
+        div.innerHTML = `
+          <div class="flex items-center gap-1.5">
+            <input type="text" value="${escapeHtml(row.key)}" oninput="updateSpecRow(${idx}, 'key', this.value)"
+              class="w-36 bg-slate-950 border border-slate-700 rounded px-2 py-1 text-[11px] font-mono-tech text-sky-300" />
+            <button onclick="removeSpecRow(${idx})" class="ml-auto text-slate-500 hover:text-rose-400 text-xs px-1" title="Delete Row">&times;</button>
+          </div>
+          <textarea rows="${row.value.includes('\n') ? 3 : 1}" oninput="updateSpecRow(${idx}, 'value', this.value)"
+            class="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 text-[11px] text-slate-200 leading-snug">${escapeHtml(row.value)}</textarea>
+        `;
+        container.appendChild(div);
+      });
+    }
+
+    function updateSpecRow(idx, field, val) {
+      state.specs[idx][field] = val;
+      render();
+    }
+
+    function addSpecRow() {
+      state.specs.push({ key: 'CUSTOM NOTE', value: 'REFER TO ARCHITECTURAL DETAILS' });
+      renderSpecsEditor();
+      render();
+    }
+
+    function removeSpecRow(idx) {
+      state.specs.splice(idx, 1);
+      renderSpecsEditor();
+      render();
+    }
+
+    function renderCalloutsEditor() {
+      const container = document.getElementById('callouts-editor-list');
+      container.innerHTML = '';
+      if (state.callouts.length === 0) {
+        container.innerHTML = `<p class="text-[11px] text-slate-500 italic">No leader callouts on this elevation.</p>`;
+        return;
+      }
+      state.callouts.forEach((c, idx) => {
+        const div = document.createElement('div');
+        div.className = 'p-2.5 rounded-lg bg-slate-900 border border-slate-800 space-y-2';
+        div.innerHTML = `
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[10px] font-mono-tech text-purple-400">LEADER #${idx + 1}</span>
+            <select onchange="updateCallout(${idx}, 'side', this.value)" class="bg-slate-950 border border-slate-700 rounded px-1.5 py-0.5 text-[10px] text-slate-300">
+              <option value="left" ${c.side === 'left' ? 'selected' : ''}>Left Margin</option>
+              <option value="right" ${c.side === 'right' ? 'selected' : ''}>Right Margin</option>
+            </select>
+            <button onclick="removeCallout(${idx})" class="text-slate-500 hover:text-rose-400 text-xs">&times;</button>
+          </div>
+          <textarea rows="2" oninput="updateCalloutText(${idx}, this.value)" class="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 text-[11px] text-slate-100">${escapeHtml(c.lines.join('\n'))}</textarea>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[10px] text-slate-400">Target AFFL (mm)</label>
+              <input type="number" step="10" value="${c.targetAffl}" oninput="updateCalloutNum(${idx}, 'targetAffl', this.value)" class="w-full bg-slate-950 border border-slate-700 rounded px-2 py-0.5 text-[11px] font-mono-tech text-slate-200" />
+            </div>
+            <div>
+              <label class="block text-[10px] text-slate-400">Target X (0.0 - 1.0)</label>
+              <input type="number" step="0.02" min="0" max="1" value="${c.targetRelX}" oninput="updateCalloutNum(${idx}, 'targetRelX', this.value)" class="w-full bg-slate-950 border border-slate-700 rounded px-2 py-0.5 text-[11px] font-mono-tech text-slate-200" />
+            </div>
+          </div>
+        `;
+        container.appendChild(div);
+      });
+    }
+
+    function updateCallout(idx, key, val) {
+      state.callouts[idx][key] = val;
+      if (key === 'side') {
+        state.callouts[idx].elbowX = val === 'left' ? -140 : 185;
+      }
+      render();
+    }
+
+    function updateCalloutText(idx, val) {
+      state.callouts[idx].lines = val.split('\n');
+      render();
+    }
+
+    function updateCalloutNum(idx, key, val) {
+      const n = parseFloat(val);
+      if (!isNaN(n)) {
+        state.callouts[idx][key] = n;
+        if (key === 'targetAffl' && !state.callouts[idx].orthogonalUp) {
+          state.callouts[idx].elbowY = n;
+        }
+        render();
+      }
+    }
+
+    function addCallout() {
+      state.callouts.push({
+        id: 'c_' + Date.now(),
+        lines: ['IRONMONGERY', 'NOTE TBC'],
+        side: 'right',
+        targetRelX: 0.5,
+        targetAffl: 1350,
+        elbowX: 185,
+        elbowY: 1350
+      });
+      renderCalloutsEditor();
+      render();
+    }
+
+    function removeCallout(idx) {
+      state.callouts.splice(idx, 1);
+      renderCalloutsEditor();
+      render();
+    }
+
+    /**
+     * COMPUTE GEOMETRIC COORDINATES FOR ANY DOOR MODEL (IN MM & SVG UNITS)
+     */
+    function computeDoorGeometry(door, centerX, datumY, scale) {
+      const riserOffsetMm = door.isRiserBase ? (door.skirtingHeight + door.partitionGap) : 0;
+
+      // Structural Opening box in mm relative to FFL (y=0 is FFL, +Y up in mm)
+      const soLeftMm = -door.soWidth / 2;
+      const soRightMm = door.soWidth / 2;
+      const soBottomMm = riserOffsetMm;
+      const soTopMm = riserOffsetMm + door.soHeight;
+
+      // Outer Architrave box in mm
+      const archW = door.architraveWidth || 0;
+      const archLeftMm = soLeftMm - archW;
+      const archRightMm = soRightMm + archW;
+      const archBottomMm = soBottomMm;
+      const archTopMm = soTopMm + archW;
+
+      // Inner Frame Rebate / Leaf Opening
+      const leafLeftMm = -door.leafWidth / 2;
+      const leafRightMm = door.leafWidth / 2;
+      const leafBottomMm = riserOffsetMm + (door.isRiserBase ? 15 : 8);
+      const leafTopMm = leafBottomMm + door.leafHeight;
+
+      // Inner frame rebate line (between SO and Leaf)
+      const frameInnerLeftMm = leafLeftMm - 6;
+      const frameInnerRightMm = leafRightMm + 6;
+      const frameInnerTopMm = leafTopMm + 6;
+      const frameInnerBottomMm = door.isRiserBase ? soBottomMm + 10 : 0;
+
+      // Helper to convert mm (centered at X=0, Y=0 at FFL +Y up) -> SVG coordinates
+      const toSvgX = (mmX) => centerX + mmX * scale;
+      const toSvgY = (mmY) => datumY - mmY * scale;
+
+      return {
+        riserOffsetMm,
+        soLeftMm, soRightMm, soBottomMm, soTopMm,
+        archLeftMm, archRightMm, archBottomMm, archTopMm,
+        leafLeftMm, leafRightMm, leafBottomMm, leafTopMm,
+        frameInnerLeftMm, frameInnerRightMm, frameInnerTopMm, frameInnerBottomMm,
+        toSvgX, toSvgY, scale, centerX, datumY
+      };
+    }
+
+    /**
+     * RENDER ARCHITECTURAL DIMENSION WITH 45-DEGREE SLASH TICKS
+     */
+    function renderDimensionSVG(x1, y1, x2, y2, label, isVertical = false, textOffset = -10) {
+      const tick = 7;
+      let svg = `<g class="cad-dim">`;
+      // Main dimension line
+      svg += `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="#000000" stroke-width="1.2" />`;
+
+      if (!isVertical) {
+        // Horizontal dimension: vertical extension tails + 45 deg bold slash ticks
+        svg += `<line x1="${x1.toFixed(1)}" y1="${(y1 - 8).toFixed(1)}" x2="${x1.toFixed(1)}" y2="${(y1 + 14).toFixed(1)}" stroke="#000000" stroke-width="0.9" />`;
+        svg += `<line x1="${x2.toFixed(1)}" y1="${(y2 - 8).toFixed(1)}" x2="${x2.toFixed(1)}" y2="${(y2 + 14).toFixed(1)}" stroke="#000000" stroke-width="0.9" />`;
+        // 45-degree architectural ticks
+        svg += `<line x1="${(x1 - tick).toFixed(1)}" y1="${(y1 + tick).toFixed(1)}" x2="${(x1 + tick).toFixed(1)}" y2="${(y1 - tick).toFixed(1)}" stroke="#000000" stroke-width="2.4" />`;
+        svg += `<line x1="${(x2 - tick).toFixed(1)}" y1="${(y2 + tick).toFixed(1)}" x2="${(x2 + tick).toFixed(1)}" y2="${(y2 - tick).toFixed(1)}" stroke="#000000" stroke-width="2.4" />`;
+
+        const mx = (x1 + x2) / 2;
+        const my = y1 + textOffset;
+        svg += `<text x="${mx.toFixed(1)}" y="${my.toFixed(1)}" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="11.5" font-weight="500" fill="#000000">${escapeHtml(label)}</text>`;
+      } else {
+        // Vertical dimension: horizontal extension tails + 45 deg bold slash ticks
+        svg += `<line x1="${(x1 - 14).toFixed(1)}" y1="${y1.toFixed(1)}" x2="${(x1 + 8).toFixed(1)}" y2="${y1.toFixed(1)}" stroke="#000000" stroke-width="0.9" />`;
+        svg += `<line x1="${(x2 - 14).toFixed(1)}" y1="${y2.toFixed(1)}" x2="${(x2 + 8).toFixed(1)}" y2="${y2.toFixed(1)}" stroke="#000000" stroke-width="0.9" />`;
+        // 45-degree architectural ticks
+        svg += `<line x1="${(x1 - tick).toFixed(1)}" y1="${(y1 - tick).toFixed(1)}" x2="${(x1 + tick).toFixed(1)}" y2="${(y1 + tick).toFixed(1)}" stroke="#000000" stroke-width="2.4" />`;
+        svg += `<line x1="${(x2 - tick).toFixed(1)}" y1="${(y2 - tick).toFixed(1)}" x2="${(x2 + tick).toFixed(1)}" y2="${(y2 + tick).toFixed(1)}" stroke="#000000" stroke-width="2.4" />`;
+
+        const mx = x1 + textOffset;
+        const my = (y1 + y2) / 2;
+        svg += `<text x="${mx.toFixed(1)}" y="${my.toFixed(1)}" text-anchor="middle" transform="rotate(-90 ${mx.toFixed(1)} ${my.toFixed(1)})" font-family="Arial, Helvetica, sans-serif" font-size="11.5" font-weight="500" fill="#000000">${escapeHtml(label)}</text>`;
+      }
+      svg += `</g>`;
+      return svg;
+    }
+
+    /**
+     * BUILD COMPLETE SVG MARKUP FOR A SINGLE DOOR ELEVATION + SCHEDULE BLOCK
+     */
+    function buildDoorElevationSVG(door, centerX, datumY, scale, activeLayers, includeSchedule = true) {
+      const g = computeDoorGeometry(door, centerX, datumY, scale);
+      const { toSvgX, toSvgY } = g;
+      let out = '';
+
+      // 1. FFL DATUM LINE & RISER SKIRTING BASE
+      const fflLeftX = toSvgX(g.archLeftMm - 140);
+      const fflRightX = toSvgX(g.archRightMm + 140);
+      const fflY = toSvgY(0);
+
+      out += `<g id="layer-ffl">`;
+      // Solid floor line + dash-dot datum line underneath (matching reference drawings)
+      out += `<line x1="${fflLeftX.toFixed(1)}" y1="${(fflY - 2).toFixed(1)}" x2="${fflRightX.toFixed(1)}" y2="${(fflY - 2).toFixed(1)}" stroke="#000000" stroke-width="1.2" />`;
+      out += `<line x1="${fflLeftX.toFixed(1)}" y1="${(fflY + 2).toFixed(1)}" x2="${fflRightX.toFixed(1)}" y2="${(fflY + 2).toFixed(1)}" stroke="#000000" stroke-width="1.4" stroke-dasharray="14 3 2 3" />`;
+
+      // Riser Skirting & Partition Base Detail (DOOR TYPE 10 & 18)
+      if (door.isRiserBase && g.riserOffsetMm > 0) {
+        const skirtTopY = toSvgY(door.skirtingHeight);
+        const riserTopY = toSvgY(g.riserOffsetMm);
+        const rLeftX = toSvgX(g.soLeftMm);
+        const rRightX = toSvgX(g.soRightMm);
+
+        // Continuous horizontal skirting line across width
+        out += `<line x1="${fflLeftX.toFixed(1)}" y1="${skirtTopY.toFixed(1)}" x2="${fflRightX.toFixed(1)}" y2="${skirtTopY.toFixed(1)}" stroke="#000000" stroke-width="1.1" />`;
+
+        // Dashed vertical sides of partition under door casing
+        out += `<line x1="${rLeftX.toFixed(1)}" y1="${riserTopY.toFixed(1)}" x2="${rLeftX.toFixed(1)}" y2="${fflY.toFixed(1)}" stroke="#000000" stroke-width="1.1" stroke-dasharray="5 3" />`;
+        out += `<line x1="${rRightX.toFixed(1)}" y1="${riserTopY.toFixed(1)}" x2="${rRightX.toFixed(1)}" y2="${fflY.toFixed(1)}" stroke="#000000" stroke-width="1.1" stroke-dasharray="5 3" />`;
+
+        // Dashed X-bracing under riser door
+        out += `<line x1="${rLeftX.toFixed(1)}" y1="${riserTopY.toFixed(1)}" x2="${rRightX.toFixed(1)}" y2="${fflY.toFixed(1)}" stroke="#000000" stroke-width="1.1" stroke-dasharray="5 3" />`;
+        out += `<line x1="${rRightX.toFixed(1)}" y1="${riserTopY.toFixed(1)}" x2="${rLeftX.toFixed(1)}" y2="${fflY.toFixed(1)}" stroke="#000000" stroke-width="1.1" stroke-dasharray="5 3" />`;
+
+        // Text: SKIRTING RUNS BENEATH RISER DOOR
+        const textSkirtY = toSvgY(door.skirtingHeight * 0.42);
+        out += `<text x="${centerX.toFixed(1)}" y="${textSkirtY.toFixed(1)}" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="10.5" fill="#000000">SKIRTING RUNS BENEATH RISER DOOR</text>`;
+      }
+      out += `</g>`;
+
+      // 2. FRAME & ARCHITRAVE LAYER
+      if (activeLayers.frame) {
+        out += `<g id="layer-frame">`;
+        const aX = toSvgX(g.archLeftMm);
+        const aY = toSvgY(g.archTopMm);
+        const aW = (g.archRightMm - g.archLeftMm) * scale;
+        const aH = (g.archTopMm - g.archBottomMm) * scale;
+
+        // Outer Architrave / Casing Perimeter
+        if (door.architraveWidth > 0) {
+          out += `<polyline points="${aX.toFixed(1)},${(aY + aH).toFixed(1)} ${aX.toFixed(1)},${aY.toFixed(1)} ${(aX + aW).toFixed(1)},${aY.toFixed(1)} ${(aX + aW).toFixed(1)},${(aY + aH).toFixed(1)}" fill="none" stroke="#000000" stroke-width="1.3" />`;
+        }
+
+        // Structural Opening Hidden / Rebate Dashed Line
+        const soX = toSvgX(g.soLeftMm);
+        const soY = toSvgY(g.soTopMm);
+        const soW = door.soWidth * scale;
+        const soH = door.soHeight * scale;
+        if (door.architraveWidth > 0) {
+          out += `<polyline points="${soX.toFixed(1)},${(soY + soH).toFixed(1)} ${soX.toFixed(1)},${soY.toFixed(1)} ${(soX + soW).toFixed(1)},${soY.toFixed(1)} ${(soX + soW).toFixed(1)},${(soY + soH).toFixed(1)}" fill="none" stroke="#000000" stroke-width="1.1" stroke-dasharray="5 3" />`;
+        } else {
+          // Flush riser frame (no architrave) has solid outer frame + dashed rebate line
+          out += `<rect x="${soX.toFixed(1)}" y="${soY.toFixed(1)}" width="${soW.toFixed(1)}" height="${soH.toFixed(1)}" fill="none" stroke="#000000" stroke-width="1.3" />`;
+          const rebInset = 12 * scale;
+          out += `<rect x="${(soX + rebInset).toFixed(1)}" y="${(soY + rebInset).toFixed(1)}" width="${(soW - 2 * rebInset).toFixed(1)}" height="${(soH - 2 * rebInset).toFixed(1)}" fill="none" stroke="#000000" stroke-width="1.0" stroke-dasharray="5 3" />`;
+        }
+
+        // Inner Frame Lining / Rebate Opening
+        const fiX = toSvgX(g.frameInnerLeftMm);
+        const fiY = toSvgY(g.frameInnerTopMm);
+        const fiW = (g.frameInnerRightMm - g.frameInnerLeftMm) * scale;
+        const fiH = (g.frameInnerTopMm - g.frameInnerBottomMm) * scale;
+        out += `<rect x="${fiX.toFixed(1)}" y="${fiY.toFixed(1)}" width="${fiW.toFixed(1)}" height="${fiH.toFixed(1)}" fill="none" stroke="#000000" stroke-width="1.2" />`;
+        out += `</g>`;
+      }
+
+      // 3. DOOR LEAF LAYER
+      if (activeLayers.leaf) {
+        out += `<g id="layer-leaf">`;
+        const lX = toSvgX(g.leafLeftMm);
+        const lY = toSvgY(g.leafTopMm);
+        const lW = door.leafWidth * scale;
+        const lH = door.leafHeight * scale;
+        out += `<rect x="${lX.toFixed(1)}" y="${lY.toFixed(1)}" width="${lW.toFixed(1)}" height="${lH.toFixed(1)}" fill="none" stroke="#000000" stroke-width="1.4" />`;
+        out += `</g>`;
+      }
+
+      // 4. SWING LINES LAYER (Dashed triangle pointing toward hinge side)
+      if (activeLayers.swing) {
+        out += `<g id="layer-swing">`;
+        const lLeftX = toSvgX(g.leafLeftMm);
+        const lRightX = toSvgX(g.leafRightMm);
+        const lTopY = toSvgY(g.leafTopMm);
+        const lBotY = toSvgY(g.leafBottomMm);
+        const lMidY = (lTopY + lBotY) / 2;
+
+        if (door.hingeSide === 'right') {
+          out += `<polyline points="${lLeftX.toFixed(1)},${lTopY.toFixed(1)} ${lRightX.toFixed(1)},${lMidY.toFixed(1)} ${lLeftX.toFixed(1)},${lBotY.toFixed(1)}" fill="none" stroke="#000000" stroke-width="1.2" stroke-dasharray="6 3.5" />`;
+        } else {
+          out += `<polyline points="${lRightX.toFixed(1)},${lTopY.toFixed(1)} ${lLeftX.toFixed(1)},${lMidY.toFixed(1)} ${lRightX.toFixed(1)},${lBotY.toFixed(1)}" fill="none" stroke="#000000" stroke-width="1.2" stroke-dasharray="6 3.5" />`;
+        }
+        out += `</g>`;
+      }
+
+      // 5. HARDWARE, VISION PANEL, SIGNAGE & KICK PLATE LAYER
+      if (activeLayers.hardware) {
+        out += `<g id="layer-hardware">`;
+        const latchSide = door.hingeSide === 'right' ? 'left' : 'right';
+        const latchEdgeMm = latchSide === 'left' ? g.leafLeftMm : g.leafRightMm;
+        const dir = latchSide === 'left' ? 1 : -1;
+
+        // A. Vision Panel (Glazing + Double Beading + Diagonal Hatch Ticks)
+        if (door.hasVisionPanel) {
+          const vpOuterLeftMm = latchSide === 'left'
+            ? (g.leafLeftMm + door.vpOffsetX)
+            : (g.leafRightMm - door.vpOffsetX - door.vpWidth);
+          const vpOuterTopMm = g.leafTopMm - door.vpOffsetTop;
+          const vpOuterBotMm = vpOuterTopMm - door.vpHeight;
+
+          const vpX = toSvgX(vpOuterLeftMm);
+          const vpY = toSvgY(vpOuterTopMm);
+          const vpW = door.vpWidth * scale;
+          const vpH = door.vpHeight * scale;
+          const bead = 18 * scale;
+
+          // Outer & Inner Glazing Bead Rectangles
+          out += `<rect x="${vpX.toFixed(1)}" y="${vpY.toFixed(1)}" width="${vpW.toFixed(1)}" height="${vpH.toFixed(1)}" fill="none" stroke="#000000" stroke-width="1.2" />`;
+          out += `<rect x="${(vpX + bead).toFixed(1)}" y="${(vpY + bead).toFixed(1)}" width="${(vpW - 2 * bead).toFixed(1)}" height="${(vpH - 2 * bead).toFixed(1)}" fill="none" stroke="#000000" stroke-width="1.1" />`;
+
+          // Architectural Glass Reflection Hatch Marks (Top & Bottom of Vision Panel)
+          const gx = vpX + vpW * 0.52;
+          const topGy = vpY + vpH * 0.14;
+          const botGy = vpY + vpH * 0.86;
+          [topGy, botGy].forEach((cy) => {
+            out += `<g stroke="#64748b" stroke-width="0.9">
+              <line x1="${(gx - 12).toFixed(1)}" y1="${(cy + 12).toFixed(1)}" x2="${(gx + 14).toFixed(1)}" y2="${(cy - 14).toFixed(1)}" />
+              <line x1="${(gx - 6).toFixed(1)}" y1="${(cy + 16).toFixed(1)}" x2="${(gx + 18).toFixed(1)}" y2="${(cy - 8).toFixed(1)}" />
+              <line x1="${(gx - 14).toFixed(1)}" y1="${(cy - 4).toFixed(1)}" x2="${(gx + 6).toFixed(1)}" y2="${(cy + 16).toFixed(1)}" />
+              <line x1="${(gx - 8).toFixed(1)}" y1="${(cy - 12).toFixed(1)}" x2="${(gx + 14).toFixed(1)}" y2="${(cy + 10).toFixed(1)}" />
+            </g>`;
+          });
+        }
+
+        // B. Kick Plate at bottom of leaf
+        if (door.hasKickPlate) {
+          const kpMarginMm = 12;
+          const kpX = toSvgX(g.leafLeftMm + kpMarginMm);
+          const kpY = toSvgY(g.leafBottomMm + door.kickPlateHeight);
+          const kpW = (door.leafWidth - 2 * kpMarginMm) * scale;
+          const kpH = (door.kickPlateHeight - 8) * scale;
+          out += `<rect x="${kpX.toFixed(1)}" y="${kpY.toFixed(1)}" width="${kpW.toFixed(1)}" height="${kpH.toFixed(1)}" fill="none" stroke="#000000" stroke-width="1.1" />`;
+        }
+
+        // C. Apartment Number Dashed Rectangular Zone (DOOR TYPE 01)
+        if (door.hasAptZone) {
+          const zoneW = 310 * scale;
+          const zoneH = 85 * scale;
+          const zoneCenterX = toSvgX(0);
+          const zoneTopY = toSvgY(g.leafTopMm - 185);
+          out += `<rect x="${(zoneCenterX - zoneW / 2).toFixed(1)}" y="${zoneTopY.toFixed(1)}" width="${zoneW.toFixed(1)}" height="${zoneH.toFixed(1)}" fill="none" stroke="#000000" stroke-width="1.1" stroke-dasharray="4 2.5" />`;
+        }
+
+        // D. 180° Door Viewer (Peephole centered on leaf - DOOR TYPE 01)
+        if (door.hasViewer) {
+          const vX = toSvgX(0);
+          const vY = toSvgY(1520);
+          out += `<circle cx="${vX.toFixed(1)}" cy="${vY.toFixed(1)}" r="8.5" fill="#ffffff" stroke="#000000" stroke-width="1.2" />`;
+          out += `<circle cx="${vX.toFixed(1)}" cy="${vY.toFixed(1)}" r="3.5" fill="none" stroke="#000000" stroke-width="1.1" />`;
+        }
+
+        // E. Fire Door Circular Sign (76mm dia circle on upper latch side)
+        if (door.hasSignCircle) {
+          const sX = toSvgX(latchEdgeMm + dir * 115);
+          const sY = toSvgY(door.isRiserBase ? 1640 : 1500);
+          out += `<circle cx="${sX.toFixed(1)}" cy="${sY.toFixed(1)}" r="12" fill="#ffffff" stroke="#000000" stroke-width="1.2" />`;
+        }
+
+        // F. Primary Handle & Lock Hardware
+        const hX = toSvgX(latchEdgeMm + dir * 110);
+        const hY = toSvgY(door.handleHeight);
+
+        if (door.hardwareType === 'lever_escutcheon' || door.hardwareType === 'lever_thumbturn' || door.hardwareType === 'lever_only') {
+          // Circular Rose + Horizontal Lever Bar
+          out += `<circle cx="${hX.toFixed(1)}" cy="${hY.toFixed(1)}" r="9.5" fill="#ffffff" stroke="#000000" stroke-width="1.2" />`;
+          const barW = 54;
+          const barX = dir === 1 ? hX : (hX - barW);
+          out += `<rect x="${barX.toFixed(1)}" y="${(hY - 3.2).toFixed(1)}" width="${barW}" height="6.4" rx="1" fill="#ffffff" stroke="#000000" stroke-width="1.2" />`;
+
+          // Euro Cylinder Escutcheon or Thumb Turn below handle
+          if (door.hardwareType === 'lever_escutcheon') {
+            const escY = hY + 42;
+            out += `<circle cx="${hX.toFixed(1)}" cy="${escY.toFixed(1)}" r="10.5" fill="#ffffff" stroke="#000000" stroke-width="1.2" />`;
+            out += `<circle cx="${hX.toFixed(1)}" cy="${(escY - 2.5).toFixed(1)}" r="2.4" fill="none" stroke="#000000" stroke-width="1.1" />`;
+            out += `<rect x="${(hX - 1.5).toFixed(1)}" y="${(escY - 0.5).toFixed(1)}" width="3" height="6.5" fill="none" stroke="#000000" stroke-width="1.0" />`;
+          } else if (door.hardwareType === 'lever_thumbturn') {
+            const ttY = hY + 42;
+            out += `<circle cx="${hX.toFixed(1)}" cy="${ttY.toFixed(1)}" r="10.5" fill="#ffffff" stroke="#000000" stroke-width="1.2" />`;
+            out += `<rect x="${(hX - 6).toFixed(1)}" y="${(ttY - 2).toFixed(1)}" width="12" height="4" rx="1" fill="#ffffff" stroke="#000000" stroke-width="1.1" />`;
+          }
+        } else if (door.hardwareType === 'pull_push') {
+          // Dashed Push Plate on reverse face + Stadium Vertical Pull Handle on front face
+          const plateW = 46;
+          const plateH = 190;
+          const pCenterX = toSvgX(latchEdgeMm + dir * 115);
+          out += `<rect x="${(pCenterX - plateW / 2).toFixed(1)}" y="${(hY - plateH / 2).toFixed(1)}" width="${plateW}" height="${plateH}" fill="none" stroke="#000000" stroke-width="1.1" stroke-dasharray="4 3" />`;
+          // Vertical Pull Handle bar
+          const pullW = 10;
+          const pullH = 120;
+          out += `<rect x="${(pCenterX - pullW / 2).toFixed(1)}" y="${(hY - pullH / 2).toFixed(1)}" width="${pullW}" height="${pullH}" rx="5" fill="#ffffff" stroke="#000000" stroke-width="1.2" />`;
+        } else if (door.hardwareType === 'finger_pull') {
+          // Circular Finger Pull Lock (DOOR TYPE 10 & 18)
+          const fpX = toSvgX(latchEdgeMm + dir * 115);
+          const fpY = toSvgY(door.isRiserBase ? 1070 : 1000);
+          out += `<circle cx="${fpX.toFixed(1)}" cy="${fpY.toFixed(1)}" r="10.5" fill="#ffffff" stroke="#000000" stroke-width="1.2" />`;
+        }
+
+        // G. Horizontal Grab Rail (Accessible Bathroom - DOOR TYPE 22)
+        if (door.hasGrabRail) {
+          const railY = toSvgY(door.handleHeight);
+          const railStartMm = latchSide === 'left' ? (g.leafLeftMm + 185) : (g.leafRightMm - 185 - 480);
+          const railEndMm = railStartMm + 480;
+          const rStartX = toSvgX(railStartMm);
+          const rEndX = toSvgX(railEndMm);
+          const barHalfH = 3.2;
+
+          // Horizontal satin stainless steel rail bar
+          out += `<rect x="${rStartX.toFixed(1)}" y="${(railY - barHalfH).toFixed(1)}" width="${(rEndX - rStartX).toFixed(1)}" height="${(barHalfH * 2).toFixed(1)}" fill="#ffffff" stroke="#000000" stroke-width="1.2" />`;
+          // Circular end roses / flanges
+          out += `<circle cx="${rStartX.toFixed(1)}" cy="${railY.toFixed(1)}" r="8.5" fill="#ffffff" stroke="#000000" stroke-width="1.2" />`;
+          out += `<circle cx="${rEndX.toFixed(1)}" cy="${railY.toFixed(1)}" r="8.5" fill="#ffffff" stroke="#000000" stroke-width="1.2" />`;
+        }
+        out += `</g>`;
+      }
+
+      // 6. DIMENSION LINES LAYER (45° Architectural Slashes)
+      if (activeLayers.dims) {
+        out += `<g id="layer-dims">`;
+        const soLeftX = toSvgX(g.soLeftMm);
+        const soRightX = toSvgX(g.soRightMm);
+        const soTopY = toSvgY(g.soTopMm);
+        const soBotY = toSvgY(g.soBottomMm);
+
+        // Top Overall Dimension: STRUCTURAL OPENING WIDTH
+        const topDimY = toSvgY(g.archTopMm + 55);
+        out += renderDimensionSVG(soLeftX, topDimY, soRightX, topDimY, `${door.soWidth} STRUCTURAL OPENING WIDTH`, false, -9);
+
+        // Right Overall Dimension: STRUCTURAL OPENING HEIGHT
+        const rightDimX = toSvgX(g.archRightMm + 85);
+        out += renderDimensionSVG(rightDimX, soTopY, rightDimX, soBotY, `${door.soHeight} STRUCTURAL OPENING HEIGHT`, true, -10);
+
+        // Inner Leaf Dimensions (DOOR LEAF WIDTH & DOOR LEAF HEIGHT)
+        if (door.showLeafDims) {
+          const lLeftX = toSvgX(g.leafLeftMm);
+          const lRightX = toSvgX(g.leafRightMm);
+          const lTopY = toSvgY(g.leafTopMm);
+          const lBotY = toSvgY(g.leafBottomMm);
+
+          const leafWidthDimY = toSvgY(g.leafTopMm - 95);
+          out += renderDimensionSVG(lLeftX, leafWidthDimY, lRightX, leafWidthDimY, `${door.leafWidth} DOOR LEAF WIDTH`, false, -8);
+
+          const leafHeightDimX = toSvgX(g.leafRightMm - 155);
+          out += renderDimensionSVG(leafHeightDimX, lTopY, leafHeightDimX, lBotY, `${door.leafHeight} DOOR LEAF HEIGHT`, true, -9);
+        }
+
+        // Explicit 1000mm Handle Mounting Height Dimension (DOOR TYPE 12)
+        if (door.showHandleDim) {
+          const hDimX = toSvgX(g.leafLeftMm + 340);
+          const hDimTopY = toSvgY(door.handleHeight);
+          const hDimBotY = toSvgY(0);
+          out += renderDimensionSVG(hDimX, hDimTopY, hDimX, hDimBotY, `${door.handleHeight}`, true, -12);
+        }
+
+        // Riser Base Vertical Dimensions (100 Skirting + 50 or 25 Partition Gap on Left)
+        if (door.isRiserBase && g.riserOffsetMm > 0) {
+          const rDimX = toSvgX(g.soLeftMm - 65);
+          const yFfl = toSvgY(0);
+          const ySkirt = toSvgY(door.skirtingHeight);
+          const yRiserTop = toSvgY(g.riserOffsetMm);
+
+          out += renderDimensionSVG(rDimX, ySkirt, rDimX, yFfl, `${door.skirtingHeight}`, true, -9);
+          if (door.partitionGap > 0) {
+            out += renderDimensionSVG(rDimX, yRiserTop, rDimX, ySkirt, `${door.partitionGap}`, true, -9);
+          }
+        }
+        out += `</g>`;
+      }
+
+      // 7. CALLOUT LEADER ANNOTATIONS & SCHEDULE SPECIFICATION TABLE
+      if (activeLayers.annotations) {
+        out += `<g id="layer-annotations">`;
+
+        // Render Leader Arrows + Callout Multi-line Text
+        door.callouts.forEach((c) => {
+          const targetMmX = g.leafLeftMm + c.targetRelX * door.leafWidth;
+          const targetX = toSvgX(targetMmX);
+          const targetY = toSvgY(c.targetAffl);
+
+          const textStartX = c.side === 'left'
+            ? toSvgX(g.archLeftMm + c.elbowX)
+            : toSvgX(g.archRightMm + c.elbowX);
+          const elbowY = toSvgY(c.elbowY);
+
+          // Orthogonal L-shape (Type 21 & 22 Thumb Turn Lock) vs Direct Horizontal Leader
+          if (c.orthogonalUp) {
+            out += `<polyline points="${textStartX.toFixed(1)},${elbowY.toFixed(1)} ${targetX.toFixed(1)},${elbowY.toFixed(1)} ${targetX.toFixed(1)},${(targetY + 11).toFixed(1)}" fill="none" stroke="#000000" stroke-width="1.15" />`;
+            // Upward filled arrowhead
+            out += `<polygon points="${targetX.toFixed(1)},${(targetY + 11).toFixed(1)} ${(targetX - 3.5).toFixed(1)},${(targetY + 23).toFixed(1)} ${(targetX + 3.5).toFixed(1)},${(targetY + 23).toFixed(1)}" fill="#000000" />`;
+          } else if (Math.abs(elbowY - targetY) > 4) {
+            const midX = c.side === 'left' ? (targetX - 45) : (targetX + 45);
+            out += `<polyline points="${textStartX.toFixed(1)},${elbowY.toFixed(1)} ${midX.toFixed(1)},${elbowY.toFixed(1)} ${midX.toFixed(1)},${targetY.toFixed(1)} ${targetX.toFixed(1)},${targetY.toFixed(1)}" fill="none" stroke="#000000" stroke-width="1.15" />`;
+            const arrowDir = c.side === 'left' ? -1 : 1;
+            out += `<polygon points="${targetX.toFixed(1)},${targetY.toFixed(1)} ${(targetX + arrowDir * 13).toFixed(1)},${(targetY - 3.5).toFixed(1)} ${(targetX + arrowDir * 13).toFixed(1)},${(targetY + 3.5).toFixed(1)}" fill="#000000" />`;
+          } else {
+            out += `<line x1="${textStartX.toFixed(1)}" y1="${targetY.toFixed(1)}" x2="${targetX.toFixed(1)}" y2="${targetY.toFixed(1)}" stroke="#000000" stroke-width="1.15" />`;
+            const arrowDir = c.side === 'left' ? -1 : 1;
+            out += `<polygon points="${targetX.toFixed(1)},${targetY.toFixed(1)} ${(targetX + arrowDir * 13).toFixed(1)},${(targetY - 3.5).toFixed(1)} ${(targetX + arrowDir * 13).toFixed(1)},${(targetY + 3.5).toFixed(1)}" fill="#000000" />`;
+          }
+
+          // Callout Text Lines
+          const labelX = c.side === 'left' ? (textStartX - 6) : (textStartX + 6);
+          const anchor = c.side === 'left' ? 'end' : 'start';
+          c.lines.forEach((line, lIdx) => {
+            const ly = elbowY + 3 + lIdx * 13.5;
+            out += `<text x="${labelX.toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="${anchor}" font-family="Arial, Helvetica, sans-serif" font-size="10.8" font-weight="500" fill="#000000">${escapeHtml(line)}</text>`;
+          });
+        });
+
+        // Two-Column Architectural Schedule Specification Block Below FFL
+        if (includeSchedule) {
+          const schedStartX = toSvgX(g.archLeftMm);
+          let curY = datumY + 52;
+
+          // Heading: DOOR TYPE XX (SUBTITLE)
+          out += `<text x="${schedStartX.toFixed(1)}" y="${curY.toFixed(1)}" font-family="Arial, Helvetica, sans-serif" font-size="18.5" font-weight="500" fill="#000000">${escapeHtml(door.markId)} <tspan font-size="11.5" dx="6">${escapeHtml(door.subtitle)}</tspan></text>`;
+
+          curY += 26;
+          const colValX = schedStartX + 185;
+
+          door.specs.forEach((row) => {
+            out += `<text x="${schedStartX.toFixed(1)}" y="${curY.toFixed(1)}" font-family="Arial, Helvetica, sans-serif" font-size="11.2" font-weight="500" fill="#000000">${escapeHtml(row.key)}</text>`;
+            const valLines = row.value.split('\n');
+            valLines.forEach((vLine, vIdx) => {
+              out += `<text x="${colValX.toFixed(1)}" y="${(curY + vIdx * 15).toFixed(1)}" font-family="Arial, Helvetica, sans-serif" font-size="11.2" font-weight="400" fill="#000000">${escapeHtml(vLine)}</text>`;
+            });
+            curY += Math.max(1, valLines.length) * 15.5;
+          });
+        }
+
+        out += `</g>`;
+      }
+
+      return out;
+    }
+
+    /**
+     * MAIN RENDER ROUTINE (SINGLE ELEVATION OR ALL-11-TYPES SCHEDULE SHEET)
+     */
+    function render() {
+      const svgEl = document.getElementById('cad-svg');
+      const statusText = document.getElementById('status-bar-text');
+      if (statusText) {
+        statusText.textContent = `${state.markId} • SO: ${state.soWidth}×${state.soHeight}mm • LEAF: ${state.leafWidth}×${state.leafHeight}mm`;
+      }
+
+      if (viewMode === 'single') {
+        svgEl.setAttribute('viewBox', '0 0 1100 1560');
+        svgEl.style.width = '';
+        let inner = `<rect x="0" y="0" width="1100" height="1560" fill="#ffffff" />`;
+        inner += buildDoorElevationSVG(state, CENTER_X_SINGLE, DATUM_Y_SINGLE, SCALE, layers, true);
+        svgEl.innerHTML = inner;
+      } else {
+        // Multi-Sheet Overview rendering all door types in a 6x2 architectural schedule grid
+        svgEl.setAttribute('viewBox', '0 0 4320 2500');
+        svgEl.style.width = '1050px';
+        let inner = `<rect x="0" y="0" width="4320" height="2500" fill="#ffffff" />`;
+        inner += `<rect x="30" y="30" width="4260" height="2440" fill="none" stroke="#000000" stroke-width="2.5" />`;
+        inner += `<text x="65" y="75" font-family="Arial, Helvetica, sans-serif" font-size="24" font-weight="700" fill="#000000">ARCHITECTURAL DOOR SCHEDULE — ELEVATION TYPES 01 TO 22 (SCALE 1:20 @ A1)</text>`;
+
+        const keys = Object.keys(DOOR_PRESETS);
+        keys.forEach((k, idx) => {
+          const preset = k === state.id ? state : DOOR_PRESETS[k];
+          const col = idx % 6;
+          const row = Math.floor(idx / 6);
+          const cx = 380 + col * 710;
+          const dy = 860 + row * 1160;
+          inner += buildDoorElevationSVG(preset, cx, dy, 0.28, layers, true);
+        });
+        svgEl.innerHTML = inner;
+      }
+    }
+
+    /**
+     * TRUE 1:1 MM ASCII AUTOCAD DXF EXPORTER
+     * Outputs valid AutoCAD R2000+ ASCII DXF with HEADER, TABLES (LAYER), and ENTITIES.
+     * Y-coordinates are transformed so FFL = Y: 0.000 (+Y upwards in CAD Model Space).
+     */
+    function exportDXF() {
+      const dxf = [];
+      const add = (code, val) => {
+        dxf.push(String(code).trim());
+        dxf.push(String(val));
+      };
+
+      // 1. HEADER SECTION
+      add(0, 'SECTION');
+      add(2, 'HEADER');
+      add(9, '$ACADVER');
+      add(1, 'AC1015');
+      add(9, '$INSUNITS');
+      add(70, 4); // 4 = Millimeters
+      add(9, '$MEASUREMENT');
+      add(70, 1); // 1 = Metric
+      add(0, 'ENDSEC');
+
+      // 2. TABLES SECTION (Layers with AutoCAD ACI colors)
+      const layerDefs = [
+        { name: 'A-DOOR-FRAME', color: 7 },  // White/Black
+        { name: 'A-DOOR-LEAF',  color: 4 },  // Cyan
+        { name: 'A-DOOR-SWING', color: 2 },  // Yellow
+        { name: 'A-DOOR-HDWR',  color: 3 },  // Green
+        { name: 'A-ANNO-DIMS',  color: 1 },  // Red
+        { name: 'A-ANNO-TEXT',  color: 5 },  // Blue
+        { name: 'A-FLOR-PATT',  color: 8 }   // Dark Grey
+      ];
+
+      add(0, 'SECTION');
+      add(2, 'TABLES');
+      add(0, 'TABLE');
+      add(2, 'LAYER');
+      add(70, layerDefs.length);
+      layerDefs.forEach((l) => {
+        add(0, 'LAYER');
+        add(2, l.name);
+        add(70, 0);
+        add(62, l.color);
+        add(6, 'CONTINUOUS');
+      });
+      add(0, 'ENDTAB');
+      add(0, 'ENDSEC');
+
+      // 3. ENTITIES SECTION (1:1 Millimeters, Center X = 0, FFL Y = 0)
+      add(0, 'SECTION');
+      add(2, 'ENTITIES');
+
+      const dxfLine = (layer, x1, y1, x2, y2) => {
+        add(0, 'LINE');
+        add(8, layer);
+        add(10, x1.toFixed(3));
+        add(20, y1.toFixed(3));
+        add(30, '0.000');
+        add(11, x2.toFixed(3));
+        add(21, y2.toFixed(3));
+        add(31, '0.000');
+      };
+
+      const dxfRect = (layer, x1, y1, x2, y2) => {
+        dxfLine(layer, x1, y1, x2, y1);
+        dxfLine(layer, x2, y1, x2, y2);
+        dxfLine(layer, x2, y2, x1, y2);
+        dxfLine(layer, x1, y2, x1, y1);
+      };
+
+      const dxfCircle = (layer, cx, cy, r) => {
+        add(0, 'CIRCLE');
+        add(8, layer);
+        add(10, cx.toFixed(3));
+        add(20, cy.toFixed(3));
+        add(30, '0.000');
+        add(40, r.toFixed(3));
+      };
+
+      const dxfText = (layer, x, y, height, text, rotation = 0) => {
+        add(0, 'TEXT');
+        add(8, layer);
+        add(10, x.toFixed(3));
+        add(20, y.toFixed(3));
+        add(30, '0.000');
+        add(40, height.toFixed(2));
+        add(1, text);
+        if (rotation !== 0) {
+          add(50, rotation.toFixed(1));
+        }
+      };
+
+      const g = computeDoorGeometry(state, 0, 0, 1);
+
+      // FFL Line
+      dxfLine('A-FLOR-PATT', g.archLeftMm - 150, 0, g.archRightMm + 150, 0);
+      if (state.isRiserBase && g.riserOffsetMm > 0) {
+        dxfLine('A-FLOR-PATT', g.archLeftMm - 150, state.skirtingHeight, g.archRightMm + 150, state.skirtingHeight);
+        dxfLine('A-FLOR-PATT', g.soLeftMm, g.riserOffsetMm, g.soRightMm, 0);
+        dxfLine('A-FLOR-PATT', g.soRightMm, g.riserOffsetMm, g.soLeftMm, 0);
+        dxfText('A-ANNO-TEXT', -220, state.skirtingHeight * 0.4, 24, 'SKIRTING RUNS BENEATH RISER DOOR');
+      }
+
+      // Frame & Architrave
+      if (state.architraveWidth > 0) {
+        dxfLine('A-DOOR-FRAME', g.archLeftMm, g.archBottomMm, g.archLeftMm, g.archTopMm);
+        dxfLine('A-DOOR-FRAME', g.archLeftMm, g.archTopMm, g.archRightMm, g.archTopMm);
+        dxfLine('A-DOOR-FRAME', g.archRightMm, g.archTopMm, g.archRightMm, g.archBottomMm);
+      }
+      dxfRect('A-DOOR-FRAME', g.soLeftMm, g.soBottomMm, g.soRightMm, g.soTopMm);
+      dxfRect('A-DOOR-FRAME', g.frameInnerLeftMm, g.frameInnerBottomMm, g.frameInnerRightMm, g.frameInnerTopMm);
+
+      // Door Leaf
+      dxfRect('A-DOOR-LEAF', g.leafLeftMm, g.leafBottomMm, g.leafRightMm, g.leafTopMm);
+
+      // Swing Lines
+      const leafMidY = (g.leafTopMm + g.leafBottomMm) / 2;
+      if (state.hingeSide === 'right') {
+        dxfLine('A-DOOR-SWING', g.leafLeftMm, g.leafTopMm, g.leafRightMm, leafMidY);
+        dxfLine('A-DOOR-SWING', g.leafRightMm, leafMidY, g.leafLeftMm, g.leafBottomMm);
+      } else {
+        dxfLine('A-DOOR-SWING', g.leafRightMm, g.leafTopMm, g.leafLeftMm, leafMidY);
+        dxfLine('A-DOOR-SWING', g.leafLeftMm, leafMidY, g.leafRightMm, g.leafBottomMm);
+      }
+
+      // Hardware & Glazing in 1:1 mm
+      const latchSide = state.hingeSide === 'right' ? 'left' : 'right';
+      const latchEdgeMm = latchSide === 'left' ? g.leafLeftMm : g.leafRightMm;
+      const dir = latchSide === 'left' ? 1 : -1;
+
+      if (state.hasVisionPanel) {
+        const vpLeft = latchSide === 'left' ? (g.leafLeftMm + state.vpOffsetX) : (g.leafRightMm - state.vpOffsetX - state.vpWidth);
+        const vpTop = g.leafTopMm - state.vpOffsetTop;
+        const vpBot = vpTop - state.vpHeight;
+        dxfRect('A-DOOR-HDWR', vpLeft, vpBot, vpLeft + state.vpWidth, vpTop);
+        dxfRect('A-DOOR-HDWR', vpLeft + 18, vpBot + 18, vpLeft + state.vpWidth - 18, vpTop - 18);
+      }
+
+      if (state.hasKickPlate) {
+        dxfRect('A-DOOR-HDWR', g.leafLeftMm + 12, g.leafBottomMm + 8, g.leafRightMm - 12, g.leafBottomMm + state.kickPlateHeight);
+      }
+
+      if (state.hasViewer) {
+        dxfCircle('A-DOOR-HDWR', 0, 1520, 18);
+      }
+
+      if (state.hasSignCircle) {
+        dxfCircle('A-DOOR-HDWR', latchEdgeMm + dir * 115, state.isRiserBase ? 1640 : 1500, 38);
+      }
+
+      const hMmX = latchEdgeMm + dir * 110;
+      const hMmY = state.handleHeight;
+      if (state.hardwareType.startsWith('lever')) {
+        dxfCircle('A-DOOR-HDWR', hMmX, hMmY, 25);
+        dxfRect('A-DOOR-HDWR', dir === 1 ? hMmX : hMmX - 120, hMmY - 8, dir === 1 ? hMmX + 120 : hMmX, hMmY + 8);
+      } else if (state.hardwareType === 'pull_push') {
+        dxfRect('A-DOOR-HDWR', hMmX - 50, hMmY - 215, hMmX + 50, hMmY + 215);
+        dxfRect('A-DOOR-HDWR', hMmX - 12, hMmY - 135, hMmX + 12, hMmY + 135);
+      } else if (state.hardwareType === 'finger_pull') {
+        dxfCircle('A-DOOR-HDWR', hMmX, state.isRiserBase ? 1070 : 1000, 26);
+      }
+
+      if (state.hasGrabRail) {
+        const railStartMm = latchSide === 'left' ? (g.leafLeftMm + 185) : (g.leafRightMm - 185 - 480);
+        const railEndMm = railStartMm + 480;
+        dxfRect('A-DOOR-HDWR', railStartMm, hMmY - 8, railEndMm, hMmY + 8);
+        dxfCircle('A-DOOR-HDWR', railStartMm, hMmY, 22);
+        dxfCircle('A-DOOR-HDWR', railEndMm, hMmY, 22);
+      }
+
+      // Dimensions in 1:1 mm
+      const topDimMmY = g.archTopMm + 85;
+      dxfLine('A-ANNO-DIMS', g.soLeftMm, topDimMmY, g.soRightMm, topDimMmY);
+      dxfText('A-ANNO-TEXT', -220, topDimMmY + 20, 26, `${state.soWidth} STRUCTURAL OPENING WIDTH`);
+
+      const rightDimMmX = g.archRightMm + 120;
+      dxfLine('A-ANNO-DIMS', rightDimMmX, g.soBottomMm, rightDimMmX, g.soTopMm);
+      dxfText('A-ANNO-TEXT', rightDimMmX - 20, g.soBottomMm + state.soHeight * 0.35, 26, `${state.soHeight} STRUCTURAL OPENING HEIGHT`, 90);
+
+      // Schedule Text Block below FFL
+      let schedY = -120;
+      dxfText('A-ANNO-TEXT', g.archLeftMm, schedY, 42, `${state.markId} ${state.subtitle}`);
+      schedY -= 65;
+      state.specs.forEach((row) => {
+        dxfText('A-ANNO-TEXT', g.archLeftMm, schedY, 26, row.key);
+        row.value.split('\n').forEach((vLine) => {
+          dxfText('A-ANNO-TEXT', g.archLeftMm + 420, schedY, 26, vLine);
+          schedY -= 36;
+        });
+      });
+
+      add(0, 'ENDSEC');
+      add(0, 'EOF');
+
+      const blob = new Blob([dxf.join('\n')], { type: 'application/dxf' });
+      const slug = state.markId.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+      downloadBlob(blob, `${slug}-elevation-1to1mm.dxf`);
+      showToast(`Exported 1:1 mm AutoCAD DXF: ${slug}-elevation-1to1mm.dxf`);
+    }
+
+    /**
+     * EXPORT CLEAN VECTOR SVG FILE
+     */
+    function exportSVG() {
+      const svgEl = document.getElementById('cad-svg');
+      const serializer = new XMLSerializer();
+      const source = '<?xml version="1.0" encoding="UTF-8"?>\n' + serializer.serializeToString(svgEl);
+      const blob = new Blob([source], { type: 'image/svg+xml;charset=utf-8' });
+      const slug = state.markId.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+      downloadBlob(blob, `${slug}-elevation.svg`);
+      showToast(`Exported Vector SVG: ${slug}-elevation.svg`);
+    }
+
+    /**
+     * EXPORT / IMPORT JSON CONFIGURATION
+     */
+    function exportJSON() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const slug = state.markId.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+      downloadBlob(blob, `${slug}-preset.json`);
+      showToast(`Saved preset JSON for ${state.markId}`);
+    }
+
+    function importJSON(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (parsed && parsed.soWidth && parsed.specs) {
+            state = parsed;
+            syncInputsFromState();
+            render();
+            showToast(`Loaded JSON configuration: ${state.markId}`);
+          }
+        } catch (err) {
+          showToast('Invalid JSON preset file.');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function downloadBlob(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast-banner');
+      el.textContent = msg;
+      el.style.opacity = '1';
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => {
+        el.style.opacity = '0';
+      }, 2800);
+    }
+
+    /**
+     * INTERACTIVE VIEWPORT PAN & ZOOM HANDLERS
+     */
+    function applyViewportTransform() {
+      const wrapper = document.getElementById('sheet-transform-wrapper');
+      wrapper.style.transform = `translate(${panX}px, ${panY}px) scale(${zoom})`;
+      document.getElementById('zoom-readout').textContent = `${Math.round(zoom * 100)}%`;
+    }
+
+    function zoomCanvas(delta) {
+      zoom = Math.min(3.0, Math.max(0.35, zoom + delta));
+      applyViewportTransform();
+    }
+
+    function resetView() {
+      zoom = 0.85;
+      panX = 0;
+      panY = 0;
+      applyViewportTransform();
+    }
+
+    function initViewportInteraction() {
+      const viewport = document.getElementById('viewport-container');
+
+      viewport.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        const delta = e.deltaY < 0 ? 0.1 : -0.1;
+        zoomCanvas(delta);
+      }, { passive: false });
+
+      viewport.addEventListener('mousedown', (e) => {
+        if (e.button !== 0) return;
+        isPanning = true;
+        startPanX = e.clientX - panX;
+        startPanY = e.clientY - panY;
+      });
+
+      window.addEventListener('mousemove', (e) => {
+        if (!isPanning) return;
+        panX = e.clientX - startPanX;
+        panY = e.clientY - startPanY;
+        applyViewportTransform();
+      });
+
+      window.addEventListener('mouseup', () => {
+        isPanning = false;
+      });
+    }
+
+    // Boot Application on Window Load
+    window.onload = function () {
+      initViewportInteraction();
+      resetView();
+      loadPreset('TYPE_01');
+    };
+  </script>
+</body>
+</html>
