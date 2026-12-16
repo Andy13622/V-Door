@@ -109,7 +109,7 @@
     <div class="flex items-center gap-2">
       <div class="hidden xl:flex items-center bg-slate-900 border border-slate-800 rounded-lg p-0.5">
         <button id="btn-mode-single" onclick="setViewMode('single')" class="px-2.5 py-1 rounded-md text-xs font-medium bg-sky-600 text-white transition">Single Elevation</button>
-        <button id="btn-mode-grid" onclick="setViewMode('grid')" class="px-2.5 py-1 rounded-md text-xs font-medium text-slate-400 hover:text-slate-200 transition">All 10 Types Sheet</button>
+        <button id="btn-mode-grid" onclick="setViewMode('grid')" class="px-2.5 py-1 rounded-md text-xs font-medium text-slate-400 hover:text-slate-200 transition">All 11 Types Sheet</button>
       </div>
 
       <select id="top-preset-select" onchange="loadPreset(this.value)" aria-label="Select Door Type Preset" class="bg-slate-900 border border-slate-700 hover:border-slate-600 text-slate-100 text-xs font-medium rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-sky-500">
@@ -123,6 +123,7 @@
         <option value="TYPE_18">DOOR TYPE 18 — Single Riser Door Narrow (625W)</option>
         <option value="TYPE_19">DOOR TYPE 19 — Stair Door (No Vision Panel)</option>
         <option value="TYPE_21">DOOR TYPE 21 — Interconnecting Doors (2No. Leaf)</option>
+        <option value="TYPE_22">DOOR TYPE 22 — Accessible Bathroom</option>
       </select>
 
       <div class="h-6 w-px bg-slate-800 mx-0.5 hidden md:block"></div>
@@ -161,7 +162,7 @@
       <!-- Quick Mobile/Tablet Mode Switcher -->
       <div class="flex xl:hidden items-center bg-slate-950 border border-slate-800 rounded-lg p-1">
         <button onclick="setViewMode('single')" id="btn-mode-single-sm" class="flex-1 py-1.5 rounded-md text-xs font-medium bg-sky-600 text-white">Single Elevation</button>
-        <button onclick="setViewMode('grid')" id="btn-mode-grid-sm" class="flex-1 py-1.5 rounded-md text-xs font-medium text-slate-400">All 10 Types</button>
+        <button onclick="setViewMode('grid')" id="btn-mode-grid-sm" class="flex-1 py-1.5 rounded-md text-xs font-medium text-slate-400">All 11 Types</button>
       </div>
 
       <!-- SECTION 1: PRESET & SHEET METADATA -->
@@ -312,6 +313,10 @@
               <input type="checkbox" id="inp-hasKickPlate" onchange="updateState('hasKickPlate', this.checked)" class="rounded bg-slate-800 border-slate-600 text-sky-500" />
               <span>Bottom Kick Plate</span>
             </label>
+            <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer col-span-2">
+              <input type="checkbox" id="inp-hasGrabRail" onchange="updateState('hasGrabRail', this.checked)" class="rounded bg-slate-800 border-slate-600 text-sky-500" />
+              <span>Horizontal Grab Rail (Accessible)</span>
+            </label>
           </div>
 
           <!-- Vision Panel Sub-Card -->
@@ -394,6 +399,159 @@
         </div>
       </details>
 
+      <!-- SECTION 6: SUPPLIER PRICING & IRONMONGERY (YOHOME & YONGKING) -->
+      <details open class="bg-slate-950/60 border border-slate-800 rounded-xl overflow-hidden">
+        <summary class="px-3.5 py-2.5 bg-slate-800/50 text-xs font-semibold uppercase tracking-wider text-slate-200 cursor-pointer flex items-center justify-between">
+          <span>6. Supplier Pricing &amp; Ironmongery (Yohome &amp; Yongking)</span>
+          <span class="text-emerald-400 font-mono-tech text-[10px]">QUOTES</span>
+        </summary>
+        <div class="p-3.5 space-y-3">
+
+          <!-- Door ID Selector + Quantity Input -->
+          <div class="grid grid-cols-3 gap-2">
+            <div class="col-span-2">
+              <label class="block text-[11px] font-medium text-slate-400 mb-1">Quoted Door ID (门ID编号)</label>
+              <select id="inp-quoteDoorId" onchange="selectQuoteDoorId(this.value)" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-xs font-mono-tech text-slate-100 focus:outline-none focus:border-sky-500">
+                <option value="ID-01">ID-01 (FD30S • Apt Front Door)</option>
+                <option value="ID-04">ID-04 (FD60S • Core Corridor)</option>
+                <option value="ID-05">ID-05 (FD30S • Core Stair Door)</option>
+                <option value="ID-06A">ID-06A (FD60S • Single Riser)</option>
+                <option value="ID-06B">ID-06B (FD60S • Riser Concrete)</option>
+                <option value="ID-07">ID-07 (FD60S • Double Riser)</option>
+                <option value="ID-08">ID-08 (FD60S/FDS30S • Store/Plant)</option>
+                <option value="ID-11">ID-11 (FD60S • Refuse/Recycle)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] font-medium text-slate-400 mb-1">Qty</label>
+              <input type="number" id="inp-quoteQty" min="1" step="1" oninput="updateQuoteQty(this.value)" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-mono-tech text-slate-100 focus:outline-none focus:border-sky-500" />
+            </div>
+          </div>
+
+          <!-- Active Door Rating & Quoted Baseline Pill -->
+          <div class="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-[11px]">
+            <span class="text-slate-400">Fire Rating: <strong id="quote-fire-rating" class="text-amber-400 font-mono-tech">FD30S</strong></span>
+            <span class="text-slate-400">Schedule Qty: <strong id="quote-base-qty" class="text-slate-200 font-mono-tech">189</strong></span>
+          </div>
+
+          <!-- Primary Supplier Comparison Cards: Yohome vs Yongking -->
+          <div class="grid grid-cols-1 gap-2.5">
+            <!-- Yohome CoCoP Card -->
+            <div class="p-2.5 rounded-lg bg-emerald-950/25 border border-emerald-500/35 space-y-1.5">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <div class="text-[11px] font-semibold text-emerald-300">Yohome CoCoP</div>
+                  <div class="text-[10px] text-slate-400 leading-tight">(EN1634-1 and 3) with FSC</div>
+                </div>
+                <div class="text-right">
+                  <div class="text-[10px] text-slate-400">Unit Price</div>
+                  <div id="price-yohome-unit" class="text-sm font-bold font-mono-tech text-emerald-400">$709.50</div>
+                </div>
+              </div>
+              <div class="pt-1.5 border-t border-emerald-500/20 flex items-center justify-between text-[11px]">
+                <span class="text-slate-400">Line Total (<span id="yohome-qty-lbl" class="font-mono-tech">189</span> sets):</span>
+                <span id="price-yohome-line" class="font-semibold font-mono-tech text-slate-100">$134,095.50</span>
+              </div>
+            </div>
+
+            <!-- Yongking CoCoP Card -->
+            <div class="p-2.5 rounded-lg bg-sky-950/25 border border-sky-500/35 space-y-1.5">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <div class="text-[11px] font-semibold text-sky-300">Yongking CoCoP (EN1634-1)</div>
+                  <div class="text-[10px] text-slate-400 leading-tight">EN1634-3 &amp; FSC after order (+USD 50.00/door)</div>
+                </div>
+                <div class="text-right">
+                  <div class="text-[10px] text-slate-400">Unit Price</div>
+                  <div id="price-yongking-unit" class="text-sm font-bold font-mono-tech text-sky-400">$651.57</div>
+                </div>
+              </div>
+
+              <!-- Optional +$50.00 EN1634-3 & FSC Toggle -->
+              <label class="flex items-center justify-between gap-2 pt-1 text-[10.5px] text-slate-300 cursor-pointer select-none">
+                <span class="flex items-center gap-1.5">
+                  <input type="checkbox" id="inp-yongkingExtra50" onchange="toggleYongkingExtra(this.checked)" class="rounded bg-slate-800 border-slate-600 text-sky-500" />
+                  <span>Include EN1634-3 &amp; FSC (+$50.00)</span>
+                </span>
+                <span id="yongking-delta-badge" class="font-mono-tech text-[10px] px-1.5 py-0.5 rounded bg-slate-900 text-emerald-400">-$57.93/unit</span>
+              </label>
+
+              <div class="pt-1.5 border-t border-sky-500/20 flex items-center justify-between text-[11px]">
+                <span class="text-slate-400">Line Total (<span id="yongking-qty-lbl" class="font-mono-tech">189</span> sets):</span>
+                <span id="price-yongking-line" class="font-semibold font-mono-tech text-slate-100">$123,146.73</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Other Benchmark Suppliers -->
+          <div class="p-2.5 rounded-lg bg-slate-900 border border-slate-800 space-y-1.5">
+            <div class="text-[10.5px] font-semibold uppercase tracking-wider text-slate-400">Benchmark Comparison Prices</div>
+            <div class="grid grid-cols-3 gap-1.5 text-center">
+              <div class="p-1.5 rounded bg-slate-950 border border-slate-800/80">
+                <div class="text-[9.5px] text-slate-400 leading-tight">Bastion Only<br/>EN1634-1</div>
+                <div id="price-bastion" class="text-[11px] font-mono-tech font-semibold text-slate-200 mt-1">$255.66</div>
+              </div>
+              <div class="p-1.5 rounded bg-slate-950 border border-slate-800/80">
+                <div class="text-[9.5px] text-slate-400 leading-tight">YK Door Only<br/>EN1634-1</div>
+                <div id="price-ykdoor" class="text-[11px] font-mono-tech font-semibold text-slate-200 mt-1">$280.78</div>
+              </div>
+              <div class="p-1.5 rounded bg-slate-950 border border-slate-800/80">
+                <div class="text-[9.5px] text-slate-400 leading-tight">Mexin FSC<br/>NO EN1634</div>
+                <div id="price-mexin" class="text-[11px] font-mono-tech font-semibold text-slate-200 mt-1">$290.92</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Covered vs Drawing Required Ironmongeries -->
+          <div class="space-y-2">
+            <div class="p-2.5 rounded-lg bg-slate-900 border border-slate-800 space-y-1">
+              <div class="text-[10.5px] font-semibold text-emerald-400">Yohome CoCoP Included / Test Report Covered</div>
+              <ul id="list-yohome-ironmongery" class="text-[11px] text-slate-300 space-y-0.5 list-disc list-inside leading-snug"></ul>
+            </div>
+
+            <div class="p-2.5 rounded-lg bg-slate-900 border border-slate-800 space-y-1">
+              <div class="text-[10.5px] font-semibold text-amber-400">Drawing Required Ironmongeries</div>
+              <ul id="list-drawing-ironmongery" class="text-[11px] text-slate-300 space-y-0.5 list-disc list-inside leading-snug"></ul>
+              <div id="list-ironmongery-exclusions" class="pt-1 space-y-0.5"></div>
+            </div>
+          </div>
+
+          <!-- All 8 Quoted IDs Summary Matrix + Project Totals -->
+          <div class="p-2.5 rounded-lg bg-slate-900 border border-slate-800 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-[10.5px] font-semibold uppercase tracking-wider text-slate-300">All 8 Quoted IDs Overview</span>
+              <span class="text-[10px] font-mono-tech text-slate-400">Total: 418 Doors</span>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-[10.5px] font-mono-tech border-collapse">
+                <thead>
+                  <tr class="border-b border-slate-800 text-slate-400 text-left">
+                    <th class="py-1 pr-1">ID</th>
+                    <th class="py-1 px-1 text-right">Qty</th>
+                    <th class="py-1 px-1 text-right text-emerald-400">Yohome</th>
+                    <th class="py-1 pl-1 text-right text-sky-400">Yongking</th>
+                  </tr>
+                </thead>
+                <tbody id="quote-overview-tbody" class="divide-y divide-slate-800/60"></tbody>
+                <tfoot>
+                  <tr class="border-t border-slate-700 font-semibold text-slate-100">
+                    <td class="pt-1.5 pr-1">SUM</td>
+                    <td class="pt-1.5 px-1 text-right">418</td>
+                    <td id="total-yohome-project" class="pt-1.5 px-1 text-right text-emerald-400">$283,108</td>
+                    <td id="total-yongking-project" class="pt-1.5 pl-1 text-right text-sky-400">$219,759</td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+
+            <button onclick="appendPricingToCadSchedule()" class="w-full mt-1 py-1.5 px-2.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-medium text-sky-300 transition flex items-center justify-center gap-1.5">
+              <span>+ Append Selected Quote to CAD Schedule</span>
+            </button>
+          </div>
+
+        </div>
+      </details>
+
     </aside>
 
     <!-- RIGHT INTERACTIVE CAD VIEWPORT -->
@@ -402,7 +560,7 @@
       <!-- Floating Viewport Zoom / Pan Controls -->
       <div class="no-print absolute bottom-4 right-4 z-10 flex items-center gap-1.5 bg-slate-950/90 backdrop-blur border border-slate-800 rounded-xl p-1.5 shadow-xl">
         <button onclick="zoomCanvas(-0.15)" class="w-8 h-8 rounded-lg hover:bg-slate-800 text-slate-200 flex items-center justify-center text-sm font-bold transition" title="Zoom Out">&minus;</button>
-        <span id="zoom-readout" class="px-2 text-xs font-mono-tech text-slate-300 min-w-[52px] text-center">100%</span>
+        <span id="zoom-readout" class="px-2 text-xs font-mono-tech text-slate-300 min-w-[52px] text-center">85%</span>
         <button onclick="zoomCanvas(0.15)" class="w-8 h-8 rounded-lg hover:bg-slate-800 text-slate-200 flex items-center justify-center text-sm font-bold transition" title="Zoom In">+</button>
         <div class="h-4 w-px bg-slate-800 mx-0.5"></div>
         <button onclick="resetView()" class="px-2.5 h-8 rounded-lg hover:bg-slate-800 text-xs font-medium text-sky-400 transition" title="Reset View">Fit Sheet</button>
@@ -428,8 +586,8 @@
   <script>
     /**
      * ARCHITECTURAL DOOR SCHEDULE PRESETS
-     * Extracted directly from the 10 uploaded British Standard door elevation drawings:
-     * DOOR TYPE 01, 05, 10, 12, 14, 15, 16, 18, 19, and 21.
+     * Extracted directly from the uploaded British Standard door elevation drawings:
+     * DOOR TYPE 01, 05, 10, 12, 14, 15, 16, 18, 19, 21, and 22.
      */
     const DOOR_PRESETS = {
       TYPE_01: {
@@ -450,6 +608,7 @@
         hingeSide: 'right',
         handleHeight: 1000,
         hardwareType: 'lever_escutcheon',
+        hasGrabRail: false,
         hasViewer: true,
         hasAptZone: true,
         hasSignCircle: false,
@@ -512,6 +671,7 @@
         hingeSide: 'right',
         handleHeight: 1000,
         hardwareType: 'lever_only',
+        hasGrabRail: false,
         hasViewer: false,
         hasAptZone: false,
         hasSignCircle: false,
@@ -555,6 +715,7 @@
         hingeSide: 'right',
         handleHeight: 920,
         hardwareType: 'finger_pull',
+        hasGrabRail: false,
         hasViewer: false,
         hasAptZone: false,
         hasSignCircle: true,
@@ -626,6 +787,7 @@
         hingeSide: 'right',
         handleHeight: 1000,
         hardwareType: 'lever_escutcheon',
+        hasGrabRail: false,
         hasViewer: false,
         hasAptZone: false,
         hasSignCircle: true,
@@ -679,6 +841,7 @@
         hingeSide: 'right',
         handleHeight: 1080,
         hardwareType: 'pull_push',
+        hasGrabRail: false,
         hasViewer: false,
         hasAptZone: false,
         hasSignCircle: true,
@@ -768,6 +931,7 @@
         hingeSide: 'right',
         handleHeight: 1080,
         hardwareType: 'pull_push',
+        hasGrabRail: false,
         hasViewer: false,
         hasAptZone: false,
         hasSignCircle: true,
@@ -817,6 +981,7 @@
         hingeSide: 'right',
         handleHeight: 1080,
         hardwareType: 'pull_push',
+        hasGrabRail: false,
         hasViewer: false,
         hasAptZone: false,
         hasSignCircle: true,
@@ -866,6 +1031,7 @@
         hingeSide: 'right',
         handleHeight: 920,
         hardwareType: 'finger_pull',
+        hasGrabRail: false,
         hasViewer: false,
         hasAptZone: false,
         hasSignCircle: true,
@@ -913,6 +1079,7 @@
         hingeSide: 'right',
         handleHeight: 1080,
         hardwareType: 'pull_push',
+        hasGrabRail: false,
         hasViewer: false,
         hasAptZone: false,
         hasSignCircle: true,
@@ -961,6 +1128,7 @@
         hingeSide: 'right',
         handleHeight: 1000,
         hardwareType: 'lever_thumbturn',
+        hasGrabRail: false,
         hasViewer: false,
         hasAptZone: false,
         hasSignCircle: false,
@@ -995,8 +1163,247 @@
           { key: 'WALL THICKNESS', value: 'TYPICALLY 202mm' },
           { key: 'IRONMONGERY', value: '3 No. HINGES\nLEVER HANDLE WITH LOCKING SYSTEM (1no. TO EACH LEAF- ROOM SIDE ONLY)\nALL IRONMONGERY TO COMPLY WITH PAS 24 CERTIFICATE' }
         ]
+      },
+
+      TYPE_22: {
+        id: 'TYPE_22',
+        markId: 'DOOR TYPE 22',
+        subtitle: '(ACCESSIBLE BATHROOM)',
+        soWidth: 1010,
+        soHeight: 2110,
+        leafWidth: 926,
+        leafHeight: 2040,
+        architraveWidth: 68,
+        frameThickness: 35,
+        isRiserBase: false,
+        skirtingHeight: 0,
+        partitionGap: 0,
+        showLeafDims: true,
+        showHandleDim: false,
+        hingeSide: 'right',
+        handleHeight: 1000,
+        hardwareType: 'lever_thumbturn',
+        hasGrabRail: true,
+        hasViewer: false,
+        hasAptZone: false,
+        hasSignCircle: false,
+        hasKickPlate: false,
+        hasVisionPanel: false,
+        vpWidth: 165,
+        vpHeight: 1380,
+        vpOffsetX: 255,
+        vpOffsetTop: 220,
+        kickPlateHeight: 220,
+        callouts: [
+          {
+            id: 'c22_1',
+            lines: ['THUMB', 'TURN', 'LOCK'],
+            side: 'left',
+            targetRelX: 0.13,
+            targetAffl: 870,
+            elbowX: -140,
+            elbowY: 740,
+            orthogonalUp: true
+          }
+        ],
+        specs: [
+          { key: 'SECURITY RATING', value: 'N/A' },
+          { key: 'FIRE RATING', value: 'NONE' },
+          { key: 'ACOUSTIC RATING', value: 'N/A' },
+          { key: 'FRAME', value: 'SOFTWOOD' },
+          { key: 'ARCHITRAVE', value: '68x18 PRIMED MDF' },
+          { key: 'CORE', value: 'SOLID' },
+          { key: 'LIPPINGS', value: 'HARDWOOD TO ALL EDGES' },
+          { key: 'FINISH', value: 'PRIMED FOR PAINTING' },
+          { key: 'WALL THICKNESS', value: 'TYPICALLY 102mm' },
+          { key: 'IRONMONGERY', value: 'S/S WASHERED BUTT HINGES, QUANTITY, DUTY & SIZE TO SUIT DOOR SIZE\nLEVER HANDLE WITH BATHROOM LOCK SET\nSATIN S/S HORIZONTAL GRAB RAIL TO INSIDE FACE OF DOOR' }
+        ]
       }
     };
+
+    /**
+     * SUPPLIER QUOTATION & IRONMONGERY SCHEDULE DATA
+     * Extracted directly from the supplier quotation comparison sheets (Yohome & Yongking).
+     */
+    const SUPPLIER_QUOTES = {
+      'ID-01': {
+        id: 'ID-01',
+        label: 'Apartment Front Door (SO 1010x2110)',
+        qty: 189,
+        fireRating: 'FD30S',
+        yohomeCoCoP: 709.5,
+        yongkingCoCoP: 651.57,
+        bastionOnly: 255.659,
+        ykDoorOnly: 280.78,
+        mexinFsc: 290.92,
+        yohomeCovered: [
+          'CE split lock / escutcheon lock × 1',
+          'CE butt hinges (swing door hinges) × 4',
+          'CE surface-mounted door closer × 1',
+          'CE bottom door seal / drop seal × 1',
+          'Door viewer / peephole × 1 (same as tested sample)'
+        ],
+        drawingRequired: [
+          'CE split lock / escutcheon lock × 1',
+          'CE butt hinges (swing door hinges) × 4',
+          'CE surface-mounted door closer × 1',
+          'CE bottom door seal / drop seal × 1',
+          'Door viewer / peephole × 1 (same as tested sample)'
+        ],
+        exclusions: []
+      },
+      'ID-04': {
+        id: 'ID-04',
+        label: 'Core Corridor Door (SO 1010x2110)',
+        qty: 67,
+        fireRating: 'FD60S',
+        yohomeCoCoP: 835,
+        yongkingCoCoP: 452.25,
+        bastionOnly: 331.619,
+        ykDoorOnly: 414.97,
+        mexinFsc: null,
+        yohomeCovered: ['NA'],
+        drawingRequired: ['NA'],
+        exclusions: []
+      },
+      'ID-05': {
+        id: 'ID-05',
+        label: 'Core Stair Door (SO 1035x2143)',
+        qty: 44,
+        fireRating: 'FD30S',
+        yohomeCoCoP: 714,
+        yongkingCoCoP: 361.23,
+        bastionOnly: 263.201,
+        ykDoorOnly: 256.63,
+        mexinFsc: 553.99,
+        yohomeCovered: [
+          'CE split lock / escutcheon lock × 1',
+          'CE butt hinges (swing door hinges) × 4',
+          'CE surface-mounted door closer × 1',
+          'CE bottom door seal / drop seal × 1'
+        ],
+        drawingRequired: [
+          'CE split lock / escutcheon lock × 1',
+          'CE butt hinges (swing door hinges) × 4',
+          'CE surface-mounted door closer × 1',
+          'CE bottom door seal / drop seal × 1'
+        ],
+        exclusions: [
+          'Kick plate x 1 ~ RMB 65.00 (Report no included) [DDKP001: 1000x150x1.2mm SS304 Satin]',
+          'Push plate x 1 ~ RMB 18.00 (Report no included) [DDSP005: 100x300x1.5mm SS304 Satin]'
+        ]
+      },
+      'ID-06A': {
+        id: 'ID-06A',
+        label: 'Core Single Riser Door (SO 910x1960)',
+        qty: 66,
+        fireRating: 'FD60S',
+        yohomeCoCoP: 485.5,
+        yongkingCoCoP: 309.98,
+        bastionOnly: 224.384,
+        ykDoorOnly: 261.98,
+        mexinFsc: 252.7,
+        yohomeCovered: [
+          'CE split lock / escutcheon lock × 1',
+          'CE butt hinges (swing door hinges) × 4'
+        ],
+        drawingRequired: [
+          'CE split lock / escutcheon lock × 1',
+          'CE butt hinges (swing door hinges) × 4'
+        ],
+        exclusions: []
+      },
+      'ID-06B': {
+        id: 'ID-06B',
+        label: 'Core Single Riser Door Concrete Wall (SO 935x1985)',
+        qty: 22,
+        fireRating: 'FD60S',
+        yohomeCoCoP: 581,
+        yongkingCoCoP: 317.51,
+        bastionOnly: 230.05625,
+        ykDoorOnly: 263.29,
+        mexinFsc: 259.63,
+        yohomeCovered: [
+          'CE split lock / escutcheon lock × 1',
+          'CE butt hinges (swing door hinges) × 4'
+        ],
+        drawingRequired: [
+          'CE split lock / escutcheon lock × 1',
+          'CE butt hinges (swing door hinges) × 4'
+        ],
+        exclusions: []
+      },
+      'ID-07': {
+        id: 'ID-07',
+        label: 'Core Double Riser Door (SO 1610x1960)',
+        qty: 22,
+        fireRating: 'FD60S',
+        yohomeCoCoP: 972.5,
+        yongkingCoCoP: 520.61,
+        bastionOnly: 383.144,
+        ykDoorOnly: 477.28,
+        mexinFsc: null,
+        yohomeCovered: ['NA'],
+        drawingRequired: ['NA'],
+        exclusions: []
+      },
+      'ID-08': {
+        id: 'ID-08',
+        label: 'Ground Floor Parcel / Cycle / Plant / Storage / Bin Door',
+        qty: 6,
+        fireRating: 'FD60S / FDS30S',
+        yohomeCoCoP: 698.5,
+        yongkingCoCoP: 351.47,
+        bastionOnly: 255.659,
+        ykDoorOnly: 321.06,
+        mexinFsc: 426.31,
+        yohomeCovered: [
+          'CE split lock / escutcheon lock × 1',
+          'CE butt hinges (swing door hinges) × 4',
+          'CE surface-mounted door closer × 1',
+          'CE bottom door seal / drop seal × 1'
+        ],
+        drawingRequired: [
+          'CE split lock / escutcheon lock × 1',
+          'CE butt hinges (swing door hinges) × 4',
+          'CE surface-mounted door closer × 1',
+          'CE bottom door seal / drop seal × 1'
+        ],
+        exclusions: [
+          'Kick plate x 1 ~ RMB 65.00 (Report no included) [DDKP001: 1000x150x1.2mm SS304 Satin]',
+          'Push plate x 1 ~ RMB 18.00 (Report no included) [DDSP005: 100x300x1.5mm SS304 Satin]'
+        ]
+      },
+      'ID-11': {
+        id: 'ID-11',
+        label: 'Ground Floor Refuse to Recycle Door (SO 1810x2110)',
+        qty: 2,
+        fireRating: 'FD60S',
+        yohomeCoCoP: 960,
+        yongkingCoCoP: 553.03,
+        bastionOnly: 407.579,
+        ykDoorOnly: 407.06,
+        mexinFsc: null,
+        yohomeCovered: ['— (Not specified on sheet)'],
+        drawingRequired: ['— (Not specified on sheet)'],
+        exclusions: []
+      }
+    };
+
+    const PRESET_TO_QUOTE_MAP = {
+      TYPE_01: 'ID-01',
+      TYPE_14: 'ID-04',
+      TYPE_15: 'ID-04',
+      TYPE_16: 'ID-04',
+      TYPE_19: 'ID-05',
+      TYPE_10: 'ID-06A',
+      TYPE_18: 'ID-06B',
+      TYPE_12: 'ID-08'
+    };
+
+    let selectedQuoteId = 'ID-01';
+    let selectedQuoteQty = 189;
+    let includeYongkingExtra50 = false;
 
     // Deep clone helper
     function cloneObj(obj) {
@@ -1016,7 +1423,7 @@
     };
 
     // Viewport Pan & Zoom State
-    let zoom = 1.0;
+    let zoom = 0.85;
     let panX = 0;
     let panY = 0;
     let isPanning = false;
@@ -1029,15 +1436,133 @@
     const CENTER_X_SINGLE = 500;
 
     /**
-     * Load any of the 10 preset door types
+     * Load any of the preset door types
      */
     function loadPreset(presetKey) {
       if (!DOOR_PRESETS[presetKey]) return;
       state = cloneObj(DOOR_PRESETS[presetKey]);
       document.getElementById('top-preset-select').value = presetKey;
+      if (PRESET_TO_QUOTE_MAP[presetKey]) {
+        selectedQuoteId = PRESET_TO_QUOTE_MAP[presetKey];
+        selectedQuoteQty = SUPPLIER_QUOTES[selectedQuoteId].qty;
+      }
       syncInputsFromState();
+      renderSupplierPricing();
       render();
       showToast(`Loaded ${state.markId} ${state.subtitle}`);
+    }
+
+    function formatCurrency(val) {
+      if (val === null || val === undefined || isNaN(val)) return 'NA';
+      return '$' + Number(val).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function selectQuoteDoorId(quoteId) {
+      if (!SUPPLIER_QUOTES[quoteId]) return;
+      selectedQuoteId = quoteId;
+      selectedQuoteQty = SUPPLIER_QUOTES[quoteId].qty;
+      renderSupplierPricing();
+    }
+
+    function updateQuoteQty(val) {
+      const n = parseInt(val, 10);
+      if (!isNaN(n) && n >= 0) {
+        selectedQuoteQty = n;
+        renderSupplierPricing();
+      }
+    }
+
+    function toggleYongkingExtra(checked) {
+      includeYongkingExtra50 = checked;
+      renderSupplierPricing();
+    }
+
+    function renderSupplierPricing() {
+      const q = SUPPLIER_QUOTES[selectedQuoteId];
+      if (!q) return;
+
+      const selEl = document.getElementById('inp-quoteDoorId');
+      if (selEl) selEl.value = selectedQuoteId;
+      const qtyEl = document.getElementById('inp-quoteQty');
+      if (qtyEl && document.activeElement !== qtyEl) qtyEl.value = selectedQuoteQty;
+
+      document.getElementById('quote-fire-rating').textContent = q.fireRating;
+      document.getElementById('quote-base-qty').textContent = q.qty;
+
+      const yohomeUnit = q.yohomeCoCoP;
+      const yohomeLine = yohomeUnit * selectedQuoteQty;
+      document.getElementById('price-yohome-unit').textContent = formatCurrency(yohomeUnit);
+      document.getElementById('yohome-qty-lbl').textContent = selectedQuoteQty;
+      document.getElementById('price-yohome-line').textContent = formatCurrency(yohomeLine);
+
+      const yongkingUnit = q.yongkingCoCoP + (includeYongkingExtra50 ? 50.0 : 0);
+      const yongkingLine = yongkingUnit * selectedQuoteQty;
+      document.getElementById('price-yongking-unit').textContent = formatCurrency(yongkingUnit);
+      document.getElementById('yongking-qty-lbl').textContent = selectedQuoteQty;
+      document.getElementById('price-yongking-line').textContent = formatCurrency(yongkingLine);
+
+      const diff = yongkingUnit - yohomeUnit;
+      const deltaBadge = document.getElementById('yongking-delta-badge');
+      if (diff <= 0) {
+        deltaBadge.textContent = `-$${Math.abs(diff).toFixed(2)}/unit`;
+        deltaBadge.className = 'font-mono-tech text-[10px] px-1.5 py-0.5 rounded bg-slate-900 text-emerald-400';
+      } else {
+        deltaBadge.textContent = `+$${diff.toFixed(2)}/unit`;
+        deltaBadge.className = 'font-mono-tech text-[10px] px-1.5 py-0.5 rounded bg-slate-900 text-amber-400';
+      }
+
+      document.getElementById('price-bastion').textContent = q.bastionOnly !== null ? '$' + Number(q.bastionOnly).toFixed(2) : 'NA';
+      document.getElementById('price-ykdoor').textContent = q.ykDoorOnly !== null ? '$' + Number(q.ykDoorOnly).toFixed(2) : 'NA';
+      document.getElementById('price-mexin').textContent = q.mexinFsc !== null ? '$' + Number(q.mexinFsc).toFixed(2) : 'NA';
+
+      const yohomeListEl = document.getElementById('list-yohome-ironmongery');
+      yohomeListEl.innerHTML = q.yohomeCovered.map(item => `<li>${escapeHtml(item)}</li>`).join('');
+
+      const drawingListEl = document.getElementById('list-drawing-ironmongery');
+      drawingListEl.innerHTML = q.drawingRequired.map(item => `<li>${escapeHtml(item)}</li>`).join('');
+
+      const exclEl = document.getElementById('list-ironmongery-exclusions');
+      exclEl.innerHTML = q.exclusions.map(ex => `<div class="text-[10.5px] font-medium text-rose-400 leading-snug">&bull; ${escapeHtml(ex)}</div>`).join('');
+
+      // Render All 8 IDs Overview Table
+      const tbody = document.getElementById('quote-overview-tbody');
+      let sumYohome = 0;
+      let sumYongking = 0;
+      tbody.innerHTML = Object.values(SUPPLIER_QUOTES).map(row => {
+        const ykEffective = row.yongkingCoCoP + (includeYongkingExtra50 ? 50.0 : 0);
+        sumYohome += row.yohomeCoCoP * row.qty;
+        sumYongking += ykEffective * row.qty;
+        const isCurrent = row.id === selectedQuoteId;
+        return `
+          <tr onclick="selectQuoteDoorId('${row.id}')" class="cursor-pointer transition ${isCurrent ? 'bg-sky-500/20 text-white font-semibold' : 'text-slate-300 hover:bg-slate-800/60'}">
+            <td class="py-1 pr-1">${row.id}</td>
+            <td class="py-1 px-1 text-right">${row.qty}</td>
+            <td class="py-1 px-1 text-right text-emerald-400">${row.yohomeCoCoP.toFixed(2)}</td>
+            <td class="py-1 pl-1 text-right text-sky-400">${ykEffective.toFixed(2)}</td>
+          </tr>
+        `;
+      }).join('');
+
+      document.getElementById('total-yohome-project').textContent = '$' + Math.round(sumYohome).toLocaleString('en-US');
+      document.getElementById('total-yongking-project').textContent = '$' + Math.round(sumYongking).toLocaleString('en-US');
+    }
+
+    function appendPricingToCadSchedule() {
+      const q = SUPPLIER_QUOTES[selectedQuoteId];
+      if (!q) return;
+      const ykEffective = q.yongkingCoCoP + (includeYongkingExtra50 ? 50.0 : 0);
+      const ykSuffix = includeYongkingExtra50 ? ' (INCL. +$50 EN1634-3 & FSC)' : ' (EN1634-1 ONLY)';
+      const summaryVal = `${q.id} (QTY ${selectedQuoteQty}, ${q.fireRating}) | YOHOME CoCoP: ${formatCurrency(q.yohomeCoCoP)}/SET | YONGKING CoCoP: ${formatCurrency(ykEffective)}/SET${ykSuffix}`;
+
+      const existingIdx = state.specs.findIndex(r => r.key === 'SUPPLIER QUOTATION');
+      if (existingIdx >= 0) {
+        state.specs[existingIdx].value = summaryVal;
+      } else {
+        state.specs.push({ key: 'SUPPLIER QUOTATION', value: summaryVal });
+      }
+      renderSpecsEditor();
+      render();
+      showToast(`Added ${q.id} Yohome & Yongking quote to CAD schedule`);
     }
 
     function setViewMode(mode) {
@@ -1111,6 +1636,7 @@
       document.getElementById('inp-hingeSide').value = state.hingeSide;
       document.getElementById('inp-handleHeight').value = state.handleHeight;
       document.getElementById('inp-hardwareType').value = state.hardwareType;
+      document.getElementById('inp-hasGrabRail').checked = Boolean(state.hasGrabRail);
       document.getElementById('inp-hasViewer').checked = state.hasViewer;
       document.getElementById('inp-hasAptZone').checked = state.hasAptZone;
       document.getElementById('inp-hasSignCircle').checked = state.hasSignCircle;
@@ -1540,6 +2066,22 @@
           const fpY = toSvgY(door.isRiserBase ? 1070 : 1000);
           out += `<circle cx="${fpX.toFixed(1)}" cy="${fpY.toFixed(1)}" r="10.5" fill="#ffffff" stroke="#000000" stroke-width="1.2" />`;
         }
+
+        // G. Horizontal Grab Rail (Accessible Bathroom - DOOR TYPE 22)
+        if (door.hasGrabRail) {
+          const railY = toSvgY(door.handleHeight);
+          const railStartMm = latchSide === 'left' ? (g.leafLeftMm + 185) : (g.leafRightMm - 185 - 480);
+          const railEndMm = railStartMm + 480;
+          const rStartX = toSvgX(railStartMm);
+          const rEndX = toSvgX(railEndMm);
+          const barHalfH = 3.2;
+
+          // Horizontal satin stainless steel rail bar
+          out += `<rect x="${rStartX.toFixed(1)}" y="${(railY - barHalfH).toFixed(1)}" width="${(rEndX - rStartX).toFixed(1)}" height="${(barHalfH * 2).toFixed(1)}" fill="#ffffff" stroke="#000000" stroke-width="1.2" />`;
+          // Circular end roses / flanges
+          out += `<circle cx="${rStartX.toFixed(1)}" cy="${railY.toFixed(1)}" r="8.5" fill="#ffffff" stroke="#000000" stroke-width="1.2" />`;
+          out += `<circle cx="${rEndX.toFixed(1)}" cy="${railY.toFixed(1)}" r="8.5" fill="#ffffff" stroke="#000000" stroke-width="1.2" />`;
+        }
         out += `</g>`;
       }
 
@@ -1611,7 +2153,7 @@
             : toSvgX(g.archRightMm + c.elbowX);
           const elbowY = toSvgY(c.elbowY);
 
-          // Orthogonal L-shape (Type 21 Thumb Turn Lock) vs Direct Horizontal Leader
+          // Orthogonal L-shape (Type 21 & 22 Thumb Turn Lock) vs Direct Horizontal Leader
           if (c.orthogonalUp) {
             out += `<polyline points="${textStartX.toFixed(1)},${elbowY.toFixed(1)} ${targetX.toFixed(1)},${elbowY.toFixed(1)} ${targetX.toFixed(1)},${(targetY + 11).toFixed(1)}" fill="none" stroke="#000000" stroke-width="1.15" />`;
             // Upward filled arrowhead
@@ -1664,7 +2206,7 @@
     }
 
     /**
-     * MAIN RENDER ROUTINE (SINGLE ELEVATION OR ALL-10-TYPES SCHEDULE SHEET)
+     * MAIN RENDER ROUTINE (SINGLE ELEVATION OR ALL-11-TYPES SCHEDULE SHEET)
      */
     function render() {
       const svgEl = document.getElementById('cad-svg');
@@ -1680,18 +2222,18 @@
         inner += buildDoorElevationSVG(state, CENTER_X_SINGLE, DATUM_Y_SINGLE, SCALE, layers, true);
         svgEl.innerHTML = inner;
       } else {
-        // Multi-Sheet Overview rendering all 10 uploaded door types in a 5x2 architectural schedule grid
-        svgEl.setAttribute('viewBox', '0 0 3600 2500');
+        // Multi-Sheet Overview rendering all door types in a 6x2 architectural schedule grid
+        svgEl.setAttribute('viewBox', '0 0 4320 2500');
         svgEl.style.width = '1050px';
-        let inner = `<rect x="0" y="0" width="3600" height="2500" fill="#ffffff" />`;
-        inner += `<rect x="30" y="30" width="3540" height="2440" fill="none" stroke="#000000" stroke-width="2.5" />`;
-        inner += `<text x="65" y="75" font-family="Arial, Helvetica, sans-serif" font-size="24" font-weight="700" fill="#000000">ARCHITECTURAL DOOR SCHEDULE — ELEVATION TYPES 01 TO 21 (SCALE 1:20 @ A1)</text>`;
+        let inner = `<rect x="0" y="0" width="4320" height="2500" fill="#ffffff" />`;
+        inner += `<rect x="30" y="30" width="4260" height="2440" fill="none" stroke="#000000" stroke-width="2.5" />`;
+        inner += `<text x="65" y="75" font-family="Arial, Helvetica, sans-serif" font-size="24" font-weight="700" fill="#000000">ARCHITECTURAL DOOR SCHEDULE — ELEVATION TYPES 01 TO 22 (SCALE 1:20 @ A1)</text>`;
 
         const keys = Object.keys(DOOR_PRESETS);
         keys.forEach((k, idx) => {
           const preset = k === state.id ? state : DOOR_PRESETS[k];
-          const col = idx % 5;
-          const row = Math.floor(idx / 5);
+          const col = idx % 6;
+          const row = Math.floor(idx / 6);
           const cx = 380 + col * 710;
           const dy = 860 + row * 1160;
           inner += buildDoorElevationSVG(preset, cx, dy, 0.28, layers, true);
@@ -1863,6 +2405,14 @@
         dxfCircle('A-DOOR-HDWR', hMmX, state.isRiserBase ? 1070 : 1000, 26);
       }
 
+      if (state.hasGrabRail) {
+        const railStartMm = latchSide === 'left' ? (g.leafLeftMm + 185) : (g.leafRightMm - 185 - 480);
+        const railEndMm = railStartMm + 480;
+        dxfRect('A-DOOR-HDWR', railStartMm, hMmY - 8, railEndMm, hMmY + 8);
+        dxfCircle('A-DOOR-HDWR', railStartMm, hMmY, 22);
+        dxfCircle('A-DOOR-HDWR', railEndMm, hMmY, 22);
+      }
+
       // Dimensions in 1:1 mm
       const topDimMmY = g.archTopMm + 85;
       dxfLine('A-ANNO-DIMS', g.soLeftMm, topDimMmY, g.soRightMm, topDimMmY);
@@ -1980,7 +2530,7 @@
     }
 
     function resetView() {
-      zoom = 1.0;
+      zoom = 0.85;
       panX = 0;
       panY = 0;
       applyViewportTransform();
@@ -2017,6 +2567,7 @@
     // Boot Application on Window Load
     window.onload = function () {
       initViewportInteraction();
+      resetView();
       loadPreset('TYPE_01');
     };
   </script>
